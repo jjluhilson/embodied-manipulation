@@ -1,4 +1,5 @@
 FROM arm32v7/ros:noetic-ros-base
+SHELL ["/bin/bash", "-c"]
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Europe/London
@@ -22,7 +23,6 @@ ENV LC_ALL=en_US.UTF-8
 # ROS workspace
 # -------------------------
 RUN mkdir -p /root/ros_ws/src
-
 WORKDIR /root/ros_ws
 
 # -------------------------
@@ -30,11 +30,10 @@ WORKDIR /root/ros_ws
 # -------------------------
 RUN apt-get update && apt-get install -y \
     python3-catkin-tools \
-    ros-noetic-teleop-twist-keyboard \
     && rm -rf /var/lib/apt/lists/*
     
 COPY src/ /root/ros_ws/src/
-RUN /bin/bash -c "source /opt/ros/noetic/setup.bash && catkin build"
+RUN source /opt/ros/noetic/setup.bash && catkin build
 
 # -------------------------
 # Source ROS on shell startup
