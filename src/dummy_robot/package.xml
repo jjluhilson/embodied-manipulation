@@ -5,6 +5,7 @@
   <description>Dummy robot for URDF and joint state testing</description>
 
   <maintainer email="jjluhilson@gmail.com">JJ Lu-Hilson</maintainer>
+  <license>Proprietary</license>
 
   <buildtool_depend>catkin</buildtool_depend>
 
