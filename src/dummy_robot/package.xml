@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>dummy_robot</name>
+  <version>0.0.1</version>
+  <description>Dummy robot for URDF and joint state testing</description>
+
+  <maintainer email="jjluhilson@gmail.com">JJ Lu-Hilson</maintainer>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+</package>

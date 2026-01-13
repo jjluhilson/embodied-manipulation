@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+
+import rospy
+import math
+from sensor_msgs.msg import JointState
+
+rospy.init_node("dummy_joint_publisher")
+
+pub = rospy.Publisher("/joint_states", JointState, queue_size=10)
+rate = rospy.Rate(10)
+t = 0.0
+
+while not rospy.is_shutdown():
+    msg = JointState()
+    msg.header.stamp = rospy.Time.now()
+    msg.name = ["joint1"]
+    msg.position = [math.sin(t)]
+    pub.publish(msg)
+    t += 0.05
+    rate.sleep()
