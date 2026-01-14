@@ -1,4 +1,4 @@
-FROM ros:noetic
+FROM osrf/ros:noetic-desktop
 SHELL ["/bin/bash", "-c"]
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -22,6 +22,7 @@ ENV LC_ALL=en_US.UTF-8
 # -------------------------
 # ROS workspace
 # -------------------------
+
 RUN mkdir -p /root/ros_ws/src
 WORKDIR /root/ros_ws
 
@@ -31,13 +32,14 @@ WORKDIR /root/ros_ws
 RUN apt-get update && apt-get install -y \
     python3-catkin-tools \
     && rm -rf /var/lib/apt/lists/*
-    
+
 COPY src/ /root/ros_ws/src/
 RUN source /opt/ros/noetic/setup.bash && catkin build
 
 # -------------------------
 # Source ROS on shell startup
 # -------------------------
+
 RUN echo "source /opt/ros/noetic/setup.bash" >> /root/.bashrc \
  && echo "source /root/ros_ws/devel/setup.bash" >> /root/.bashrc
 

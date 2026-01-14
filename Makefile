@@ -21,6 +21,9 @@ _start_laptop:
 	docker run \
 	--detach \
 	-e ROS_MASTER_URI=http://192.168.1.84:11311 \
+	-e DISPLAY \
+	-e DISABLE_ROS1_EOL_WARNINGS= \
+	-v /tmp/.X11-unix:/tmp/.X11-unix \
 	--network=host \
 	--name=laptop_container \
 	-t \
@@ -28,3 +31,7 @@ _start_laptop:
 
 build_laptop:
 	docker buildx build -t laptop_image -f ./docker/Dockerfile.laptop .
+
+kill_laptop:
+	docker kill laptop_container
+	docker rm laptop_container
