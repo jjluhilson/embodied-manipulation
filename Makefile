@@ -13,6 +13,9 @@ _start_pi:
 build_pi:
 	docker buildx build -t pi_image -f ./docker/Dockerfile.pi .
 
+kill_pi:
+	-docker kill pi_container
+	docker rm pi_container
 
 start_laptop_if_not_started:
 	@if ! docker ps -a | grep -w laptop_container; then $(MAKE) _start_laptop; fi
@@ -33,5 +36,5 @@ build_laptop:
 	docker buildx build -t laptop_image -f ./docker/Dockerfile.laptop .
 
 kill_laptop:
-	docker kill laptop_container
+	-docker kill laptop_container
 	docker rm laptop_container
