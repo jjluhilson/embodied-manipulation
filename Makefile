@@ -1,12 +1,17 @@
+current_dir = $(shell pwd)
+
 start_pi_if_not_started:
 	@if ! docker ps -a | grep -w pi_container; then $(MAKE) _start_pi; fi
 
 _start_pi:
 	docker run \
 	--detach \
+	--privileged \
 	-e ROS_IP=192.168.1.84 \
+	-v $(current_dir)/src/:/root/ros_ws/src/ \
 	--network=host \
 	--name=pi_container \
+	--device=/dev/bus/usb:/dev/bus/usb \
 	-t \
 	pi_image:latest
 

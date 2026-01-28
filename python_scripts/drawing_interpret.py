@@ -1,4 +1,5 @@
 import hid
+import binascii
 
 vid=0x28bd
 pid=0x0937
@@ -18,10 +19,10 @@ with hid.Device(path=path) as h:
 		while True:
 			data = h.read(64)
 			if data:
-#				print(f'Received data: {data}')
-#				for i in range (0,8):
-#					print(f'Byte {i}: {data[i]}')
-#				print("\n\n")
+				print(f"Received data: {binascii.hexlify(data, '-')}", end="\t")
+				for i in range (0,8):
+					print(f'{i}: {data[i]}', end="\t")
+				print("\n")
 #				print(data[1])
 				if (data[1] & 0xc0 == 0xc0):
 					print("not pressed")

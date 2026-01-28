@@ -4,12 +4,26 @@ project(dummy_robot)
 find_package(catkin REQUIRED COMPONENTS
   rospy
   sensor_msgs
+  std_msgs
+  message_generation
 )
 
-catkin_package()
+add_message_files(
+  FILES
+  PadData.msg
+)
+
+generate_messages(
+  DEPENDENCIES
+  std_msgs
+)
+
+catkin_package(
+  CATKIN_DEPENDS rospy std_msgs message_runtime
+)
 
 catkin_install_python(
-  PROGRAMS scripts/dummy_joint_publisher.py
+  PROGRAMS scripts/publish_pad_data.py scripts/dummy_joint_publisher.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
