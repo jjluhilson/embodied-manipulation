@@ -1,50 +1,110 @@
-float x = (float)((uint16_t)(data.x>>8 | data.x<<8))/20480 - 0.8; // -0.8->0.8
-            float y = 1.0 - (float)((uint16_t)(data.y>>8 | data.y<<8))/32768; // 1->0
+#!/usr/bin/env python3
 
-            // printf("x: %f\ty: %f\n", x, y);
+import math
 
-            float dZ = y - L1;
-            float thetaT = atanf(dZ/wallDistance);
+import rospy
+from sensor_msgs.msg import JointState
 
-            // float theta1 = atanf(x/wallDistance) * 180/M_PI + 83; // between -7 and 173
-            // float theta2 = -(M_PI_2 - thetaT) * 180/M_PI + 83; // between -7 and 173
-            // float theta3 = (M_PI_2 - atanf((dZ - L3*sin(thetaT))/(sqrtf(wallDistance2+x*x) + L3*cosf(thetaT))) - theta2) * 180/M_PI + 85; // between -5 and 175
-            float theta1 = atanf(x/wallDistance); // between -7 and 173
-            float theta2 = -(M_PI_2 - thetaT); // between -7 and 173
-            float theta3 = (M_PI_2 - atanf((dZ - L3*sinf(thetaT))/(sqrtf(wallDistance2 + x*x) + L3*cosf(thetaT))) - theta2); // between -5 and 175
+from dummy_robot.msg import PadData
 
-            theta1 = theta1 * conversion + 83;
-            theta2 = -theta2 * conversion + 83;
-            theta3 = theta3 * conversion + 85;
-            
-            printf("Val1: %f, val2: %f, val3: %f\t\t", theta1, theta2, theta3);
-            
-            theta3=theta3-100;
-            if (theta1 < -7) {
-                theta1 = -7;
-            } else if (theta1 > 173) {
-                theta1 = 173;
-            }
-            if (theta2 < -7) {
-                theta2 = -7;
-            } else if (theta2 > 173) {
-                theta2 = 173;
-            }
-            if (theta3 < -5) {
-                theta3 = -5;
-            } else if (theta3 > 175) {
-                theta3 = 175;
-            }
 
-            theta1=180-theta1;
-            // theta3=theta2-15;
+class PadToJointStates:
+    wallDistance = 1.0
+    wallDistance2 = wallDistance * wallDistance
+    L1 = 0.0711
+    L2 = 0.0179
+    L3 = 0.113866
+    L4 = 0.0199
+    L5 = 0.113866
 
-            // printf("1: %f\t2: %f\t3: %f\n", theta1, theta2, theta3);
-            uint32_t value1 = (uint32_t)((theta1 / 180) * (MAX_PWM - MIN_PWM)) + MIN_PWM;
-            uint32_t value2 = (uint32_t)((theta2 / 180) * (MAX_PWM - MIN_PWM)) + MIN_PWM;
-            uint32_t value3 = (uint32_t)((theta3 / 180) * (MAX_PWM - MIN_PWM)) + MIN_PWM;
-            *(uint32_t *)servo_addr = value1;
-            *(uint32_t *)(servo_addr + 1) = value2;
-            *(uint32_t *)(servo_addr + 2) = value3;
+    def __init__(self):
+        # Publisher
+        self.joint_pub = rospy.Publisher(
+            "/joint_states",
+            JointState,
+            queue_size=10,
+        )
 
-            printf("Val1: %d, val2: %d, val3: %d\n", value1, value2, value3);
+        # Subscriber
+        self.pad_sub = rospy.Subscriber(
+            "/pad_data",
+            PadData,
+            self.pad_callback,
+            queue_size=10,
+        )
+
+        self.joint_names = ["joint1", "joint2", "joint3"]
+
+    def pad_callback(self, msg: PadData):
+        x = msg.x / 20480 - 0.8  # -0.8 -> 0.8
+        y = 1 - msg.y / 32768  # 1 -> 0
+
+        dZ = y - self.L1
+        thetaT = math.atan(dZ / self.wallDistance)
+
+        theta1 = math.atan(x / self.wallDistance)  # between -7 and 173 deg
+        theta2 = -(math.pi / 2 - thetaT) * 180 / math.pi + 83  # between -7 and 173 deg
+        theta3 = (
+            math.pi / 2
+            - math.atan(
+                (dZ - self.L3 * math.sin(thetaT)) / (math.sqrt(self.wallDistance2 + x * x) + self.L3 * math.cos(thetaT))
+            )
+            - theta2
+        )  # -5 -> 175
+
+        conversion = 180 / math.pi
+        theta1 = theta1 * conversion + 83
+        theta2 = -theta2 + 83
+        theta3 = theta3 + 85
+
+        # theta3 = theta3 - 100
+
+        if theta1 < -7:
+            theta1 = -7
+        elif theta1 > 173:
+            theta1 = 173
+
+        if theta2 < -7:
+            theta2 = -7
+        elif theta2 > 173:
+            theta2 = 173
+
+        if theta3 < -5:
+            theta3 = -5
+        elif theta3 > 175:
+            theta3 = 175
+
+        theta1 = 180 - theta1
+
+        # print(f"{theta1}\t{theta2}\t{theta3}")
+
+        theta1 = theta1 - 90
+        theta1 = math.radians(theta1)
+        theta2 = theta2 - 90
+        theta2 = math.radians(theta2)
+        theta3 = theta3 - 90
+        theta3 = math.radians(theta3)
+
+        joint_msg = JointState()
+        joint_msg.header.stamp = rospy.Time.now()
+        joint_msg.name = self.joint_names
+        joint_msg.position = [theta1, theta2, theta3]
+
+        # velocity / effort are optional
+        # joint_msg.velocity = []
+        # joint_msg.effort = []
+
+        self.joint_pub.publish(joint_msg)
+
+
+def main():
+    rospy.init_node("pad_to_joint_states")
+
+    PadToJointStates()
+
+    rospy.loginfo("pad_to_joint_states node started")
+    rospy.spin()
+
+
+if __name__ == "__main__":
+    main()

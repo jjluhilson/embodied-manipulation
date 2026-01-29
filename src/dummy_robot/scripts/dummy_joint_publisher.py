@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 import rospy
-import math
 from sensor_msgs.msg import JointState
 
 rospy.init_node("dummy_joint_publisher")

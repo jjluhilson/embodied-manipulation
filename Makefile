@@ -9,6 +9,7 @@ _start_pi:
 	--privileged \
 	-e ROS_IP=192.168.1.84 \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
+	-v $(current_dir)/ruff.toml:/root/ros_ws/ruff.toml \
 	--network=host \
 	--name=pi_container \
 	--device=/dev/bus/usb:/dev/bus/usb \

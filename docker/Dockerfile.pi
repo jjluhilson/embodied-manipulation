@@ -19,6 +19,19 @@ RUN apt-get update && apt-get install -y \
 ENV LANG=en_US.UTF-8
 ENV LC_ALL=en_US.UTF-8
 
+RUN apt-get update && apt-get install -y \
+    libusb-1.0-0 \
+    libusb-1.0-0-dev \
+    libhidapi-hidraw0 \
+    libhidapi-libusb0 \
+    libudev-dev \
+    udev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install hid==1.0.4
+
+RUN pip3 install --no-cache-dir ruff==0.12.12
+
 # -------------------------
 # ROS workspace
 # -------------------------
@@ -36,17 +49,6 @@ RUN apt-get update && apt-get install -y \
 
 COPY src/ /root/ros_ws/src/
 RUN source /opt/ros/noetic/setup.bash && catkin build
-
-RUN apt-get update && apt-get install -y \
-    libusb-1.0-0 \
-    libusb-1.0-0-dev \
-    libhidapi-hidraw0 \
-    libhidapi-libusb0 \
-    libudev-dev \
-    udev \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN pip install hid==1.0.4
 
 # -------------------------
 # Source ROS on shell startup
