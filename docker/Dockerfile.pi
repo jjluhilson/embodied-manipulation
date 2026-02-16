@@ -28,9 +28,7 @@ RUN apt-get update && apt-get install -y \
     udev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install hid==1.0.4
-
-RUN pip3 install --no-cache-dir ruff==0.12.12
+RUN pip install hid==1.0.4 ruff==0.12.12 pigpio
 
 # -------------------------
 # ROS workspace
@@ -45,6 +43,7 @@ RUN apt-get update && apt-get install -y \
     python3-catkin-tools \
     ros-noetic-xacro \
     ros-noetic-robot-state-publisher \
+    python3-rpi.gpio \
     && rm -rf /var/lib/apt/lists/*
 
 COPY src/ /root/ros_ws/src/

@@ -7,7 +7,7 @@ _start_pi:
 	docker run \
 	--detach \
 	--privileged \
-	-e ROS_IP=192.168.1.84 \
+	-e ROS_IP=192.168.0.100 \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
 	-v $(current_dir)/ruff.toml:/root/ros_ws/ruff.toml \
 	--network=host \
