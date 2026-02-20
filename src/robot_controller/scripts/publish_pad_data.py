@@ -3,7 +3,7 @@ import threading
 import hid
 import rospy
 
-from dummy_robot.msg import PadData
+from robot_controller.msg import PadData
 
 
 class PadPublisher:

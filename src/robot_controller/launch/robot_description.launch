@@ -1,6 +1,6 @@
 <launch>
 <param name="robot_description"
-         command="$(find xacro)/xacro $(find dummy_robot)/urdf/dummy_robot.urdf.xacro"/>
+         command="$(find xacro)/xacro $(find robot_controller)/urdf/henry.urdf.xacro"/>
          
 <node pkg="robot_state_publisher"
         type="robot_state_publisher"

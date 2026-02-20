@@ -5,7 +5,7 @@ import math
 import rospy
 from sensor_msgs.msg import JointState
 
-from dummy_robot.msg import PadData
+from robot_controller.msg import PadData
 
 
 class PadToJointStates:
