@@ -23,7 +23,7 @@ catkin_package(
 )
 
 catkin_install_python(
-  PROGRAMS scripts/publish_pad_data.py scripts/dummy_joint_publisher.py
+  PROGRAMS scripts/publish_pad_data.py scripts/laser_pointer_controller.py scripts/servo_controller.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

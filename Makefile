@@ -7,7 +7,7 @@ _start_pi:
 	docker run \
 	--detach \
 	--privileged \
-	-e ROS_IP=192.168.0.100 \
+	-e ROS_IP=192.168.8.244 \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
 	-v $(current_dir)/ruff.toml:/root/ros_ws/ruff.toml \
 	--network=host \
@@ -32,7 +32,7 @@ _start_laptop:
 	-e DISPLAY \
 	-e DISABLE_ROS1_EOL_WARNINGS= \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
- 	-e ROS_MASTER_URI=http://192.168.0.100:11311 \
+ 	-e ROS_MASTER_URI=http://192.168.8.244:11311 \
 	-v /tmp/.X11-unix:/tmp/.X11-unix \
 	--network=host \
 	--name=laptop_container \
