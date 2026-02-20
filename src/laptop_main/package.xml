@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>laptop_main</name>
+  <version>0.0.1</version>
+  <description>Main package for deployment on the laptop</description>
+
+  <maintainer email="jjluhilson@gmail.com">JJ Lu-Hilson</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+</package>

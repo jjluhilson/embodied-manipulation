@@ -26,12 +26,13 @@ kill_pi:
 start_laptop_if_not_started:
 	@if ! docker ps -a | grep -w laptop_container; then $(MAKE) _start_laptop; fi
 
-# 	-e ROS_MASTER_URI=http://192.168.1.84:11311
 _start_laptop:
 	docker run \
 	--detach \
 	-e DISPLAY \
 	-e DISABLE_ROS1_EOL_WARNINGS= \
+	-v $(current_dir)/src/:/root/ros_ws/src/ \
+ 	-e ROS_MASTER_URI=http://192.168.0.100:11311 \
 	-v /tmp/.X11-unix:/tmp/.X11-unix \
 	--network=host \
 	--name=laptop_container \
