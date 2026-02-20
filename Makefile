@@ -7,6 +7,8 @@ _start_pi:
 	docker run \
 	--detach \
 	--privileged \
+	--memory=600m \
+	--memory-swap=1g \
 	-e ROS_IP=192.168.8.244 \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
 	-v $(current_dir)/ruff.toml:/root/ros_ws/ruff.toml \
