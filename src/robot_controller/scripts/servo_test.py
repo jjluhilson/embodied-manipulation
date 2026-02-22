@@ -1,5 +1,4 @@
 import pigpio
-from time import sleep
 
 pi = pigpio.pi()
 if not pi.connected:
@@ -16,6 +15,7 @@ if not pi.connected:
 
 # 5285 max - does some weird send back behaviour
 
+
 def SetDuty(duty):
     # if duty < 0 or duty > 40000:
     #     print("Duty must be 0-40000")
@@ -26,6 +26,7 @@ def SetDuty(duty):
     # pi.set_PWM_dutycycle(GPIO_PIN, 0)
 
     pi.set_servo_pulsewidth(2, duty)
+
 
 while True:
     try:

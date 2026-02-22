@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+
+import math
+import threading
+
+import rospy
+from sensor_msgs.msg import JointState
+
+
+class InverseKinematics:
+    L1 = 0.0504
+    L2 = 0.0207
+    L3 = 0.0182
+    L4 = 0.11387
+    L5 = 0.0205
+    L6 = 0.11387
+
+    def __init__(self):
+        # Publisher
+        self.joint_pub = rospy.Publisher(
+            "/joint_states",
+            JointState,
+            queue_size=10,
+        )
+
+        self.joint_names = ["joint1", "joint2", "joint3"]
+
+        self.theta1 = 0.0
+        self.theta2 = 0.0
+        self.theta3 = 0.0
+
+        self.lock = threading.Lock()
+
+        # Start input thread
+        threading.Thread(target=self.input_loop, daemon=True).start()
+
+        threading.Thread(target=self.publish_loop, daemon=True).start()
+
+    def input_loop(self):
+        while not rospy.is_shutdown():
+            heading = float(input("Heading: "))
+            length = float(input("Length: "))
+            height = float(input("Height: ")) - self.L1 - self.L2
+
+            sin_theta3 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L4, 2) - math.pow(self.L6, 2)) / (
+                2 * self.L4 * self.L6
+            )  # negative since this result is always negative and we need positive theta3
+
+            cos_theta3 = math.sqrt(1 - math.pow(sin_theta3, 2))  # positive here is elbow up, negative is elbow down
+            theta3 = math.atan2(sin_theta3, cos_theta3)
+
+            beta = math.atan2(height, length)
+
+            alpha = math.atan2(
+                self.L6 * math.sin(math.pi / 2 + theta3), self.L4 + self.L6 * math.cos(math.pi / 2 + theta3)
+            )
+
+            theta2 = -math.pi / 2 + alpha + beta
+
+            ee_dist = self.L4 * math.sin(-theta2) + self.L6 * math.cos(theta2 - theta3)
+            heading_offset = math.atan2(self.L2 - self.L5, ee_dist)
+
+            theta1 = heading - heading_offset
+
+            with self.lock:
+                self.theta1 = theta1
+                self.theta2 = theta2
+                self.theta3 = theta3
+
+    def publish_loop(self):
+        rate = rospy.Rate(20)  # 20 Hz continuous publishing
+
+        while not rospy.is_shutdown():
+            msg = JointState()
+            msg.header.stamp = rospy.Time.now()
+            msg.name = self.joint_names
+
+            with self.lock:
+                msg.position = [
+                    self.theta1,
+                    self.theta2,
+                    self.theta3,
+                ]
+
+            self.joint_pub.publish(msg)
+            rate.sleep()
+
+
+def main():
+    rospy.init_node("inverse_kinematics")
+
+    InverseKinematics()
+
+    rospy.loginfo("inverse_kinematics node started")
+    rospy.spin()
+
+
+if __name__ == "__main__":
+    main()
