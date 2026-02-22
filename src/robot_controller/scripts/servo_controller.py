@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pigpio
 import rospy
 from sensor_msgs.msg import JointState
@@ -36,9 +37,9 @@ class ServoController:
 
         scale = 1000 / 90
 
-        duty1 = 500 + (math.degrees(angle1) + 90) * scale - 45
-        duty2 = 500 + (math.degrees(angle2) + 90) * scale - 45
-        duty3 = 500 + (math.degrees(angle3) + 90) * scale
+        duty1 = np.clip(500 + (math.degrees(angle1) + 90) * scale - 45, 500, 2500)
+        duty2 = np.clip(500 + (math.degrees(angle2) + 90) * scale - 45, 500, 2500)
+        duty3 = np.clip(500 + (math.degrees(angle3) + 90) * scale, 500, 2500)
 
         self.pi.set_servo_pulsewidth(2, duty1)
         self.pi.set_servo_pulsewidth(3, duty2)

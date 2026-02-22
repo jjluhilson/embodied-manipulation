@@ -6,6 +6,8 @@ import threading
 import rospy
 from sensor_msgs.msg import JointState
 
+from robot_controller.msg import PadData
+
 
 class InverseKinematics:
     L1 = 0.0504
@@ -23,11 +25,23 @@ class InverseKinematics:
             queue_size=10,
         )
 
+        # Subscriber
+        self.pad_sub = rospy.Subscriber(
+            "/pad_data",
+            PadData,
+            self.pad_callback,
+            queue_size=10,
+        )
+
         self.joint_names = ["joint1", "joint2", "joint3"]
 
         self.theta1 = 0.0
         self.theta2 = 0.0
         self.theta3 = 0.0
+
+        self.heading = 0.0
+        self.length = 0.0
+        self.height = 0.0
 
         self.lock = threading.Lock()
 
@@ -38,9 +52,10 @@ class InverseKinematics:
 
     def input_loop(self):
         while not rospy.is_shutdown():
-            heading = float(input("Heading: "))
-            length = float(input("Length: "))
-            height = float(input("Height: ")) - self.L1 - self.L2
+            with self.lock:
+                heading = self.heading
+                length = self.length
+                height = self.height - self.L1 - self.L2
 
             sin_theta3 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L4, 2) - math.pow(self.L6, 2)) / (
                 2 * self.L4 * self.L6
@@ -66,6 +81,19 @@ class InverseKinematics:
                 self.theta1 = theta1
                 self.theta2 = theta2
                 self.theta3 = theta3
+
+    def pad_callback(self, msg: PadData):
+        x = msg.x / 20480 - 0.8  # -0.8 -> 0.8
+        y = 1 - msg.y / 32768  # 1 -> 0
+
+        # x = x * math.pi / 2 / 0.8
+        # y = y * 0.2
+
+        with self.lock:
+            self.heading = -x * math.pi / 2 / 0.8
+            self.length = y * 0.2
+
+            self.height = 0.1
 
     def publish_loop(self):
         rate = rospy.Rate(20)  # 20 Hz continuous publishing
