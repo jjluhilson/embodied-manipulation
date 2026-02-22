@@ -41,7 +41,7 @@ class InverseKinematics:
 
         self.heading = 0.0
         self.length = 0.0
-        self.height = 0.0
+        self.height = 0.1
 
         self.lock = threading.Lock()
 
@@ -60,6 +60,10 @@ class InverseKinematics:
             sin_theta3 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L4, 2) - math.pow(self.L6, 2)) / (
                 2 * self.L4 * self.L6
             )  # negative since this result is always negative and we need positive theta3
+
+            if abs(sin_theta3) > 1:
+                print("target position outside workspace")
+                continue
 
             cos_theta3 = math.sqrt(1 - math.pow(sin_theta3, 2))  # positive here is elbow up, negative is elbow down
             theta3 = math.atan2(sin_theta3, cos_theta3)
@@ -93,7 +97,10 @@ class InverseKinematics:
             self.heading = -x * math.pi / 2 / 0.8
             self.length = y * 0.2
 
-            self.height = 0.1
+            if msg.bottom_pressed:
+                self.height -= 0.001
+            elif msg.top_pressed:
+                self.height += 0.001
 
     def publish_loop(self):
         rate = rospy.Rate(20)  # 20 Hz continuous publishing
