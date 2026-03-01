@@ -86,14 +86,38 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="package://robot_controller/meshes/arm.STL"/>
+        <mesh filename="package://robot_controller/meshes/arm_3.STL"/>
       </geometry>
     </visual>
 
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="package://robot_controller/meshes/arm.STL"/>
+        <mesh filename="package://robot_controller/meshes/arm_3.STL"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="joint4" type="revolute">
+    <parent link="arm_link_2"/>
+    <child link="suction_cup_mount"/>
+    <origin xyz="0.11387 0.00545 -0.0185" rpy="3.142 0 1.5708"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="1" velocity="1" lower="-3.14" upper="3.14"/>
+  </joint>
+
+  <link name="suction_cup_mount">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://robot_controller/meshes/suction_cup_mount.STL"/>
+      </geometry>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://robot_controller/meshes/suction_cup_mount.STL"/>
       </geometry>
     </collision>
   </link>
