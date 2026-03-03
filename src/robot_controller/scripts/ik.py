@@ -16,6 +16,8 @@ class InverseKinematics:
     L4 = 0.11387
     L5 = 0.0205
     L6 = 0.11387
+    L7 = 0.03171  # horizontal
+    L8 = 0.03282  # vertical
 
     def __init__(self):
         # Publisher
@@ -33,15 +35,17 @@ class InverseKinematics:
             queue_size=10,
         )
 
-        self.joint_names = ["joint1", "joint2", "joint3"]
+        self.joint_names = ["joint1", "joint2", "joint3", "joint4"]
 
         self.theta1 = 0.0
         self.theta2 = 0.0
         self.theta3 = 0.0
+        self.theta4 = 0.0
 
         self.heading = 0.0
         self.length = 0.0
         self.height = 0.1
+        self.ee_orientation = 0
 
         self.lock = threading.Lock()
 
@@ -56,6 +60,9 @@ class InverseKinematics:
                 heading = self.heading
                 length = self.length
                 height = self.height - self.L1 - self.L2
+
+            height = height + self.L8 * math.cos(self.ee_orientation)
+            length = length - self.L8 * math.sin(self.ee_orientation)
 
             sin_theta3 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L4, 2) - math.pow(self.L6, 2)) / (
                 2 * self.L4 * self.L6
@@ -77,14 +84,17 @@ class InverseKinematics:
             theta2 = -math.pi / 2 + alpha + beta
 
             ee_dist = self.L4 * math.sin(-theta2) + self.L6 * math.cos(theta2 - theta3)
-            heading_offset = math.atan2(self.L2 - self.L5, ee_dist)
+            heading_offset = math.atan2(self.L2 - self.L5 + self.L7, ee_dist)
 
             theta1 = heading - heading_offset
+
+            theta4 = -theta2 + theta3 + self.ee_orientation
 
             with self.lock:
                 self.theta1 = theta1
                 self.theta2 = theta2
                 self.theta3 = theta3
+                self.theta4 = theta4
 
     def pad_callback(self, msg: PadData):
         x = msg.x / 20480 - 0.8  # -0.8 -> 0.8
@@ -111,11 +121,7 @@ class InverseKinematics:
             msg.name = self.joint_names
 
             with self.lock:
-                msg.position = [
-                    self.theta1,
-                    self.theta2,
-                    self.theta3,
-                ]
+                msg.position = [self.theta1, self.theta2, self.theta3, self.theta4]
 
             self.joint_pub.publish(msg)
             rate.sleep()

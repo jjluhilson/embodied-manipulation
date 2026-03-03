@@ -34,16 +34,20 @@ class ServoController:
             angle2 = joint_dict["joint2"]
         if "joint3" in joint_dict:
             angle3 = joint_dict["joint3"]
+        if "joint4" in joint_dict:
+            angle4 = joint_dict["joint4"]
 
         scale = 1000 / 90
 
         duty1 = np.clip(500 + (math.degrees(angle1) + 90) * scale - 45, 500, 2500)
         duty2 = np.clip(500 + (math.degrees(angle2) + 90) * scale - 45, 500, 2500)
-        duty3 = np.clip(500 + (math.degrees(angle3) + 90) * scale, 500, 2500)
+        duty3 = np.clip(500 + (math.degrees(angle3) + 90) * scale + 35, 500, 2500)
+        duty4 = np.clip(500 + (math.degrees(angle4) + 90) * scale + 120, 500, 2500)
 
-        self.pi.set_servo_pulsewidth(2, duty1)
-        self.pi.set_servo_pulsewidth(3, duty2)
-        self.pi.set_servo_pulsewidth(4, duty3)
+        self.pi.set_servo_pulsewidth(5, duty1)
+        self.pi.set_servo_pulsewidth(4, duty2)
+        self.pi.set_servo_pulsewidth(3, duty3)
+        self.pi.set_servo_pulsewidth(2, duty4)
 
 
 def main():
