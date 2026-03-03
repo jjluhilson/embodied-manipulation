@@ -122,4 +122,21 @@
     </collision>
   </link>
 
+  <joint name="suction_cup_mount_to_hex_end" type="fixed">
+    <parent link="suction_cup_mount"/>
+    <child link="suction_cup_hex_end"/>
+    <origin xyz="0.01237 0 0.01321" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <link name="suction_cup_hex_end"/>
+
+  <joint name="mount_to_ee_joint" type="fixed">
+    <parent link="suction_cup_hex_end"/>
+    <child link="ee_link"/>
+    <origin xyz="0.015 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <link name="ee_link"/>
 </robot>
