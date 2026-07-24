@@ -84,12 +84,12 @@ def main():
 
                     # msg = PadData()
                     # msg.full_packet = data.hex()
-                    # msg.x=x
-                    # msg.y=y
-                    # msg.pressure=pressure
+                    # msg.x = x
+                    # msg.y = y
+                    # msg.pressure = pressure
                     # msg.top_pressed = data[1] & 0x04 == 0x04
                     # msg.bottom_pressed = data[1] & 0x02 == 0x02
-                    # msg.touching = data[1] & 0xa1 == 0xa1
+                    # msg.touching = data[1] & 0xA1 == 0xA1
 
                     # pub.publish(msg)
 

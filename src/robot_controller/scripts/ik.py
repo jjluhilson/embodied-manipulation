@@ -10,14 +10,12 @@ from robot_controller.msg import PadData
 
 
 class InverseKinematics:
-    L1 = 0.0504
-    L2 = 0.0207
-    L3 = 0.0182
-    L4 = 0.11387
-    L5 = 0.0205
-    L6 = 0.11387
-    L7 = 0.03171  # horizontal
-    L8 = 0.03282  # vertical
+    L1 = 0.1205
+    L2 = 0.14
+    L3 = 0.124
+    L41 = 0.02733
+    L42 = 0.0195
+    L4 = math.sqrt(math.pow(L41, 2) + math.pow(L42, 2))
 
     def __init__(self):
         # Publisher
@@ -37,14 +35,14 @@ class InverseKinematics:
 
         self.joint_names = ["joint1", "joint2", "joint3", "joint4"]
 
+        self.theta0 = 0.0
         self.theta1 = 0.0
         self.theta2 = 0.0
         self.theta3 = 0.0
-        self.theta4 = 0.0
 
-        self.heading = 0.0
-        self.length = 0.0
-        self.height = 0.1
+        self.x = 0.0
+        self.y = 0.0
+        self.z = 0.08
         self.ee_orientation = 0
 
         self.lock = threading.Lock()
@@ -57,60 +55,56 @@ class InverseKinematics:
     def input_loop(self):
         while not rospy.is_shutdown():
             with self.lock:
-                heading = self.heading
-                length = self.length
-                height = self.height - self.L1 - self.L2
+                length_star = math.sqrt(math.pow(self.x, 2) + math.pow(self.y, 2))
+                height_star = self.z - self.L1
+                x_star = self.x
+                y_star = self.y
 
-            height = height + self.L8 * math.cos(self.ee_orientation)
-            length = length - self.L8 * math.sin(self.ee_orientation)
+            height = height_star + self.L42 * math.cos(self.ee_orientation) + self.L41 * math.sin(self.ee_orientation)
+            length = length_star + self.L42 * math.sin(self.ee_orientation) - self.L41 * math.cos(self.ee_orientation)
 
-            sin_theta3 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L4, 2) - math.pow(self.L6, 2)) / (
-                2 * self.L4 * self.L6
-            )  # negative since this result is always negative and we need positive theta3
+            cos_theta2 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L2, 2) - math.pow(self.L3, 2)) / (
+                2 * self.L2 * self.L3
+            )
 
-            if abs(sin_theta3) > 1:
+            if abs(cos_theta2) > 1:
                 print("target position outside workspace")
                 continue
 
-            cos_theta3 = math.sqrt(1 - math.pow(sin_theta3, 2))  # positive here is elbow up, negative is elbow down
-            theta3 = math.atan2(sin_theta3, cos_theta3)
+            sin_theta2 = math.sqrt(1 - math.pow(cos_theta2, 2))  # positive here is elbow up, negative is elbow down
+            theta2 = math.atan2(sin_theta2, cos_theta2) - math.pi
 
-            beta = math.atan2(height, length)
+            beta = math.atan2(-height, length)
 
-            alpha = math.atan2(
-                self.L6 * math.sin(math.pi / 2 + theta3), self.L4 + self.L6 * math.cos(math.pi / 2 + theta3)
-            )
+            alpha = math.atan2(self.L3 * sin_theta2, self.L2 + self.L3 * -cos_theta2)
 
-            theta2 = -math.pi / 2 + alpha + beta
+            theta1 = -math.pi / 2 + alpha - beta
 
-            ee_dist = self.L4 * math.sin(-theta2) + self.L6 * math.cos(theta2 - theta3)
-            heading_offset = math.atan2(self.L2 - self.L5 + self.L7, ee_dist)
+            theta3 = -self.ee_orientation - (theta1 + theta2 + math.pi / 2)
 
-            theta1 = heading - heading_offset
-
-            theta4 = -theta2 + theta3 + self.ee_orientation
+            theta0 = math.atan2(y_star, x_star)
 
             with self.lock:
+                self.theta0 = theta0
                 self.theta1 = theta1
                 self.theta2 = theta2
                 self.theta3 = theta3
-                self.theta4 = theta4
 
     def pad_callback(self, msg: PadData):
         x = msg.x / 20480 - 0.8  # -0.8 -> 0.8
         y = 1 - msg.y / 32768  # 1 -> 0
 
-        # x = x * math.pi / 2 / 0.8
-        # y = y * 0.2
-
         with self.lock:
-            self.heading = -x * math.pi / 2 / 0.8
-            self.length = y * 0.2
+            # map to cartesian space
+            self.x = y * 0.2 + 0.1
+            self.y = -x * 0.2
 
             if msg.bottom_pressed:
-                self.height -= 0.001
+                self.z -= 0.001
+                # self.ee_orientation -= 0.005
             elif msg.top_pressed:
-                self.height += 0.001
+                self.z += 0.001
+                # self.ee_orientation += 0.005
 
     def publish_loop(self):
         rate = rospy.Rate(20)  # 20 Hz continuous publishing
@@ -121,7 +115,7 @@ class InverseKinematics:
             msg.name = self.joint_names
 
             with self.lock:
-                msg.position = [self.theta1, self.theta2, self.theta3, self.theta4]
+                msg.position = [self.theta0, self.theta1, self.theta2, self.theta3]
 
             self.joint_pub.publish(msg)
             rate.sleep()

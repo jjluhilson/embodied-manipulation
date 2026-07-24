@@ -2,8 +2,6 @@
 
 
 import pigpio
-import rospy
-from sensor_msgs.msg import JointState
 
 
 def main():
