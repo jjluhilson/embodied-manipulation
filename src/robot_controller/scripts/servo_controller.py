@@ -9,6 +9,8 @@ import pigpio
 import rospy
 from sensor_msgs.msg import JointState
 
+from robot_controller.msg import EndEffectorCommands
+
 
 class ServoController:
     def __init__(self):
@@ -16,6 +18,12 @@ class ServoController:
             "/joint_states",
             JointState,
             self.joint_states_callback,
+            queue_size=10,
+        )
+        self.sub = rospy.Subscriber(
+            "/end_effector_commands",
+            EndEffectorCommands,
+            self.ee_commands_callback,
             queue_size=10,
         )
 
@@ -30,17 +38,26 @@ class ServoController:
         self.angle3 = None
         self.angle4 = None
 
+        self.pump_on = False
+        self.solenoid_on = False
+
     def joint_states_callback(self, msg: JointState):
         joint_dict = dict(zip(msg.name, msg.position))
 
-        if "joint1" in joint_dict:
-            self.angle1 = joint_dict["joint1"]
-        if "joint2" in joint_dict:
-            self.angle2 = joint_dict["joint2"]
-        if "joint3" in joint_dict:
-            self.angle3 = joint_dict["joint3"]
-        if "joint4" in joint_dict:
-            self.angle4 = joint_dict["joint4"]
+        with self.lock:
+            if "joint1" in joint_dict:
+                self.angle1 = joint_dict["joint1"]
+            if "joint2" in joint_dict:
+                self.angle2 = joint_dict["joint2"]
+            if "joint3" in joint_dict:
+                self.angle3 = joint_dict["joint3"]
+            if "joint4" in joint_dict:
+                self.angle4 = joint_dict["joint4"]
+
+    def ee_commands_callback(self, msg: EndEffectorCommands):
+        with self.lock:
+            self.pump_on = msg.pump
+            self.solenoid_on = msg.solenoid
 
     def control_loop(self):
         control_freq = 50
@@ -71,6 +88,9 @@ class ServoController:
                 angle3 = self.angle3
                 angle4 = self.angle4
 
+                pump_on = self.pump_on
+                solenoid_on = self.solenoid_on
+
             if None not in [angle1, angle2, angle3, angle4]:
                 now = time.perf_counter()
                 dt = now - last
@@ -93,6 +113,9 @@ class ServoController:
                 self.pi.set_servo_pulsewidth(3, duty2)
                 self.pi.set_servo_pulsewidth(4, duty3)
                 self.pi.set_servo_pulsewidth(5, duty4)
+
+                self.pi.write(14, pump_on)
+                self.pi.write(15, solenoid_on)
 
             last = time.perf_counter()
 

@@ -2,11 +2,12 @@
 
 import math
 import threading
+from collections import deque
 
 import rospy
 from sensor_msgs.msg import JointState
 
-from robot_controller.msg import PadData
+from robot_controller.msg import EndEffectorCommands, PadData
 
 
 class InverseKinematics:
@@ -17,11 +18,18 @@ class InverseKinematics:
     L42 = 0.0195
     L4 = math.sqrt(math.pow(L41, 2) + math.pow(L42, 2))
 
+    QUEUE_LENGTH = 3
+
     def __init__(self):
-        # Publisher
+        # Publishers
         self.joint_pub = rospy.Publisher(
             "/joint_states",
             JointState,
+            queue_size=10,
+        )
+        self.ee_pub = rospy.Publisher(
+            "/end_effector_commands",
+            EndEffectorCommands,
             queue_size=10,
         )
 
@@ -39,6 +47,15 @@ class InverseKinematics:
         self.theta1 = 0.0
         self.theta2 = 0.0
         self.theta3 = 0.0
+
+        self.pump_on = False
+        self.solenoid_on = False
+
+        self.button_0_buffer = deque(maxlen=self.QUEUE_LENGTH)
+        self.button_1_buffer = deque(maxlen=self.QUEUE_LENGTH)
+        self.button_0_buffer.append(False)
+        self.button_1_buffer.append(False)
+        self.previous_button_0 = False
 
         self.x = 0.0
         self.y = 0.0
@@ -94,6 +111,9 @@ class InverseKinematics:
         x = msg.x / 20480 - 0.8  # -0.8 -> 0.8
         y = 1 - msg.y / 32768  # 1 -> 0
 
+        self.button_0_buffer.append(msg.buttons[0])
+        self.button_1_buffer.append(msg.buttons[1])
+
         with self.lock:
             # map to cartesian space
             self.x = y * 0.2 + 0.1
@@ -101,23 +121,45 @@ class InverseKinematics:
 
             if msg.bottom_pressed:
                 self.z -= 0.001
-                # self.ee_orientation -= 0.005
             elif msg.top_pressed:
                 self.z += 0.001
-                # self.ee_orientation += 0.005
+
+            button_0 = all(self.button_0_buffer)
+
+            if button_0 and not self.previous_button_0:
+                self.pump_on = not self.pump_on
+
+            self.previous_button_0 = button_0
+
+            if all(self.button_1_buffer):
+                self.solenoid_on = True
+            elif not any(self.button_1_buffer):
+                self.solenoid_on = False
+
+            if msg.buttons[2]:
+                self.ee_orientation -= 0.005
+            elif msg.buttons[3]:
+                self.ee_orientation += 0.005
 
     def publish_loop(self):
         rate = rospy.Rate(20)  # 20 Hz continuous publishing
 
         while not rospy.is_shutdown():
-            msg = JointState()
-            msg.header.stamp = rospy.Time.now()
-            msg.name = self.joint_names
+            joint_msg = JointState()
+            joint_msg.header.stamp = rospy.Time.now()
+            joint_msg.name = self.joint_names
 
             with self.lock:
-                msg.position = [self.theta0, self.theta1, self.theta2, self.theta3]
+                joint_msg.position = [self.theta0, self.theta1, self.theta2, self.theta3]
 
-            self.joint_pub.publish(msg)
+            self.joint_pub.publish(joint_msg)
+
+            ee_msg = EndEffectorCommands()
+            ee_msg.header.stamp = rospy.Time.now()
+            ee_msg.pump = self.pump_on
+            ee_msg.solenoid = self.solenoid_on
+
+            self.ee_pub.publish(ee_msg)
             rate.sleep()
 
 
