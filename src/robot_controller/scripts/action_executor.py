@@ -12,7 +12,7 @@ from sensor_msgs.msg import JointState
 from robot_controller.msg import EndEffectorCommands
 
 
-class ServoController:
+class ActionExecutor:
     SERVO_PINS = [2, 3, 4, 5]
     PUMP_PIN = 18
     SOLENOID_PIN = 23
@@ -82,7 +82,7 @@ class ServoController:
 
             if count == control_freq * averaging_period:
                 elapsed = time.perf_counter() - start
-                rospy.loginfo(f"Average: {count / elapsed:.2f} Hz")
+                rospy.loginfo(f"Average controller freq: {count / elapsed:.2f} Hz")
                 count = 0
                 start = time.perf_counter()
 
@@ -127,14 +127,14 @@ class ServoController:
 
 
 def main():
-    rospy.init_node("servo_controller")
+    rospy.init_node("action_executor")
 
-    controller = ServoController()
+    controller = ActionExecutor()
 
     control_thread = threading.Thread(target=controller.control_loop, daemon=True)
     control_thread.start()
 
-    rospy.loginfo("servo_controller node started")
+    rospy.loginfo(f"{rospy.get_name()} started")
     rospy.spin()
 
 

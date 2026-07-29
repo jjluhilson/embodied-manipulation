@@ -1,0 +1,16 @@
+<launch>
+    <node pkg="robot_controller"
+          type="publish_pad_data.py"
+          name="pad_data_publisher"
+          output="screen" />
+
+    <node pkg="robot_controller"
+          type="action_calculator.py"
+          name="action_calculator"
+          output="screen" />
+
+    <node pkg="robot_controller"
+          type="action_executor.py"
+          name="action_executor"
+          output="screen" />
+</launch>

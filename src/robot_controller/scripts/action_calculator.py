@@ -10,7 +10,7 @@ from sensor_msgs.msg import JointState
 from robot_controller.msg import EndEffectorCommands, PadData
 
 
-class InverseKinematics:
+class ActionCalculator:
     L1 = 0.1205
     L2 = 0.14
     L3 = 0.124
@@ -57,10 +57,14 @@ class InverseKinematics:
         self.button_1_buffer.append(False)
         self.previous_button_0 = False
 
-        self.x = 0.0
+        self.x = 0.18
         self.y = 0.0
         self.z = 0.08
         self.ee_orientation = 0
+
+        self.prev_x = self.x
+        self.prev_y = self.y
+        self.prev_z = self.z
 
         self.lock = threading.Lock()
 
@@ -85,8 +89,16 @@ class InverseKinematics:
             )
 
             if abs(cos_theta2) > 1:
-                print("target position outside workspace")
+                rospy.logwarn("target position outside workspace")
+                with self.lock:
+                    self.x = self.prev_x
+                    self.y = self.prev_y
+                    self.z = self.prev_z
                 continue
+            else:
+                self.prev_x = x_star
+                self.prev_y = y_star
+                self.prev_z = height_star + self.L1
 
             sin_theta2 = math.sqrt(1 - math.pow(cos_theta2, 2))  # positive here is elbow up, negative is elbow down
             theta2 = math.atan2(sin_theta2, cos_theta2) - math.pi
@@ -142,7 +154,7 @@ class InverseKinematics:
                 self.ee_orientation += 0.005
 
     def publish_loop(self):
-        rate = rospy.Rate(20)  # 20 Hz continuous publishing
+        rate = rospy.Rate(50)  # 50 Hz continuous publishing
 
         while not rospy.is_shutdown():
             joint_msg = JointState()
@@ -164,11 +176,11 @@ class InverseKinematics:
 
 
 def main():
-    rospy.init_node("inverse_kinematics")
+    rospy.init_node("action_calculator")
 
-    InverseKinematics()
+    ActionCalculator()
 
-    rospy.loginfo("inverse_kinematics node started")
+    rospy.loginfo(f"{rospy.get_name()} started")
     rospy.spin()
 
 

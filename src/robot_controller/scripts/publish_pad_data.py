@@ -55,7 +55,7 @@ class PadPublisher:
             self.msg.touching = data[1] & 0xA1 == 0xA1
 
     def publisher_loop(self):
-        rate = rospy.Rate(100)  # Hz
+        rate = rospy.Rate(100)
 
         while not rospy.is_shutdown() and self.running:
             with self.lock:
@@ -84,10 +84,6 @@ class HidReaderThread(threading.Thread):
 
     def run(self):
         with hid.Device(path=self.path) as h:
-            print(f"Device manufacturer: {h.manufacturer}")
-            print(f"Product: {h.product}")
-            print(f"Serial Number: {h.serial}")
-
             while self._running and not rospy.is_shutdown():
                 data = h.read(self.READ_SIZE)
                 if data:
@@ -126,11 +122,13 @@ def main():
     for reader in readers:
         reader.start()
 
+    rospy.loginfo(f"{rospy.get_name()} started")
+
     try:
         while not rospy.is_shutdown():
             rospy.sleep(0.1)
     except KeyboardInterrupt:
-        print("leaving")
+        rospy.loginfo(f"Terminating {rospy.get_name()}")
     finally:
         for reader in readers:
             reader.stop()
