@@ -43,7 +43,7 @@ class ForwardKinematics:
             theta3 = joint_dict["joint4"]
 
         T_1 = self.dh_matrix(0, 0, self.L1, theta0)
-        T_2 = self.dh_matrix(-math.pi / 2, 0, 0, -math.pi / 2 + theta1)
+        T_2 = self.dh_matrix(math.pi / 2, 0, 0, math.pi / 2 + theta1)
         T_3 = self.dh_matrix(0, self.L2, 0, theta2)
         T_4 = self.dh_matrix(0, self.L3, 0, theta3)
         T_5 = self.dh_matrix(0, self.L41, 0, -math.pi / 2)
