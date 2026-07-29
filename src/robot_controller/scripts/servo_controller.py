@@ -13,6 +13,10 @@ from robot_controller.msg import EndEffectorCommands
 
 
 class ServoController:
+    SERVO_PINS = [2, 3, 4, 5]
+    PUMP_PIN = 18
+    SOLENOID_PIN = 23
+
     def __init__(self):
         self.sub = rospy.Subscriber(
             "/joint_states",
@@ -109,13 +113,13 @@ class ServoController:
                 duty3 = np.clip(500 + (math.degrees(cmd[2]) + 90) * scale + 350, 500, 2500)
                 duty4 = np.clip(500 + (math.degrees(cmd[3]) + 90) * scale - 100, 500, 2500)
 
-                self.pi.set_servo_pulsewidth(2, duty1)
-                self.pi.set_servo_pulsewidth(3, duty2)
-                self.pi.set_servo_pulsewidth(4, duty3)
-                self.pi.set_servo_pulsewidth(5, duty4)
+                self.pi.set_servo_pulsewidth(self.SERVO_PINS[0], duty1)
+                self.pi.set_servo_pulsewidth(self.SERVO_PINS[1], duty2)
+                self.pi.set_servo_pulsewidth(self.SERVO_PINS[2], duty3)
+                self.pi.set_servo_pulsewidth(self.SERVO_PINS[3], duty4)
 
-                self.pi.write(14, pump_on)
-                self.pi.write(15, solenoid_on)
+            self.pi.write(self.PUMP_PIN, pump_on)
+            self.pi.write(self.SOLENOID_PIN, solenoid_on)
 
             last = time.perf_counter()
 
