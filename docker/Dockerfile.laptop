@@ -19,15 +19,52 @@ RUN apt-get update && apt-get install -y \
 ENV LANG=en_US.UTF-8
 ENV LC_ALL=en_US.UTF-8
 
+RUN pip install ruff==0.12.12
+
+# -------------------------
+# Python 3.10 for MuJoCo
+# -------------------------
+# 1. Install prerequisites for building Python
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    zlib1g-dev \
+    libncurses5-dev \
+    libgdbm-dev \
+    libnss3-dev \
+    libssl-dev \
+    libreadline-dev \
+    libffi-dev \
+    libsqlite3-dev \
+    wget \
+    libbz2-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. Download, compile, and install Python 3.10 from source
+RUN wget https://www.python.org/ftp/python/3.10.15/Python-3.10.15.tgz \
+    && tar -xf Python-3.10.15.tgz \
+    && cd Python-3.10.15 \
+    && ./configure --enable-optimizations \
+    && make -j$(nproc) \
+    && make altinstall \
+    && cd .. \
+    && rm -rf Python-3.10.15 Python-3.10.15.tgz
+
+# -------------------------
+# MuJoCo Python environment
+# -------------------------
+RUN python3.10 -m venv /root/mujoco_venv \
+    && /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /root/mujoco_venv/bin/pip install --no-cache-dir mujoco
+
 # -------------------------
 # ROS workspace
 # -------------------------
-
 RUN mkdir -p /root/ros_ws/src
 WORKDIR /root/ros_ws
 
 # -------------------------
-# Install example ROS package
+# Install ROS packages
 # -------------------------
 RUN apt-get update && apt-get install -y \
     python3-catkin-tools \
@@ -41,6 +78,7 @@ RUN source /opt/ros/noetic/setup.bash && catkin build
 # -------------------------
 
 RUN echo "source /opt/ros/noetic/setup.bash" >> /root/.bashrc \
- && echo "source /root/ros_ws/devel/setup.bash" >> /root/.bashrc
+ && echo "source /root/ros_ws/devel/setup.bash" >> /root/.bashrc \
+ && echo "echo 'For MuJoCo work: source /root/mujoco_venv/bin/activate'" >> /root/.bashrc
 
 CMD ["bash"]

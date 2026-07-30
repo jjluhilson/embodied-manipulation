@@ -34,6 +34,7 @@ _start_laptop:
 	-e DISPLAY \
 	-e DISABLE_ROS1_EOL_WARNINGS= \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
+	-v $(current_dir)/ruff.toml:/root/ros_ws/ruff.toml \
  	-e ROS_MASTER_URI=http://192.168.8.244:11311 \
 	-v /tmp/.X11-unix:/tmp/.X11-unix \
 	--network=host \
