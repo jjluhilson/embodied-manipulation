@@ -1,8 +1,7 @@
 import mujoco
 import mujoco.viewer
 
-MODEL_PATH = "/root/ros_ws/src/robot_sim/henry.xml"
-OUTPUT_PATH = "/root/ros_ws/src/robot_sim/henry_corrected.xml"
+MODEL_PATH = "/root/ros_ws/src/robot_sim/archived/henry.xml"
 
 model = mujoco.MjModel.from_xml_path(MODEL_PATH)
 

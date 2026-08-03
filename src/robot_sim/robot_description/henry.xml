@@ -27,13 +27,14 @@
         </body>
       </body>
     </body>
+    <camera name="workspace" pos="0.630 -0.838 0.463" xyaxes="0.804 0.595 -0.000 -0.203 0.275 0.940" fovy="45"/>
   </worldbody>
 
   <actuator>
-    <position name="joint1" joint="joint1" kp="0.4" kv="0.08" ctrlrange="-1.571 1.571" forcerange="-0.9 0.9"/>
-    <position name="joint2" joint="joint2" kp="5" kv="0.7" ctrlrange="-1.571 1.571" forcerange="-0.9 0.9"/>
-    <position name="joint3" joint="joint3" kp="5" kv="0.1" ctrlrange="-1.571 1.571"  forcerange="-0.9 0.9"/>
-    <position name="joint4" joint="joint4" kp="0.1" kv="0.001" ctrlrange="-1.571 1.571" forcerange="-0.2 0.2"/>
+    <position name="joint1" joint="joint1" kp="0.5" kv="1" ctrlrange="-1.571 1.571" forcerange="-0.9 0.9"/>
+    <position name="joint2" joint="joint2" kp="0.5" kv="1" ctrlrange="-1.571 1.571" forcerange="-0.9 0.9"/>
+    <position name="joint3" joint="joint3" kp="0.1" kv="0.01" ctrlrange="-1.571 1.571"  forcerange="-0.9 0.9"/>
+    <position name="joint4" joint="joint4" kp="0.01" kv="0.001" ctrlrange="-1.571 1.571" forcerange="-0.2 0.2"/>
   </actuator>
 
   <contact>

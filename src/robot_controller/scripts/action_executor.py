@@ -9,7 +9,7 @@ import pigpio
 import rospy
 from sensor_msgs.msg import JointState
 
-from robot_controller.msg import EndEffectorCommands
+from robot_controller.msg import EndEffectorCommand
 
 
 class ActionExecutor:
@@ -25,8 +25,8 @@ class ActionExecutor:
             queue_size=10,
         )
         self.sub = rospy.Subscriber(
-            "/end_effector_commands",
-            EndEffectorCommands,
+            "/end_effector_command",
+            EndEffectorCommand,
             self.ee_commands_callback,
             queue_size=10,
         )
@@ -58,7 +58,7 @@ class ActionExecutor:
             if "joint4" in joint_dict:
                 self.angle4 = joint_dict["joint4"]
 
-    def ee_commands_callback(self, msg: EndEffectorCommands):
+    def ee_commands_callback(self, msg: EndEffectorCommand):
         with self.lock:
             self.pump_on = msg.pump
             self.solenoid_on = msg.solenoid
