@@ -11,7 +11,9 @@ find_package(catkin REQUIRED COMPONENTS
 add_message_files(
   FILES
   PadData.msg
-  EndEffectorCommands.msg
+  EndEffectorCommand.msg
+  EndEffectorGoal.msg
+  EndEffectorDelta.msg
 )
 
 generate_messages(
@@ -24,7 +26,7 @@ catkin_package(
 )
 
 catkin_install_python(
-  PROGRAMS scripts/publish_pad_data.py scripts/action_calculator.py scripts/action_executor.py
+  PROGRAMS scripts/publish_pad_data.py scripts/pad_mapper.py scripts/keyboard_mapper.py scripts/action_calculator.py scripts/action_executor.py scripts/send_joint_states_to_mujoco.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

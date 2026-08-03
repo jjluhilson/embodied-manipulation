@@ -2,12 +2,11 @@
 
 import math
 import threading
-from collections import deque
 
 import rospy
 from sensor_msgs.msg import JointState
 
-from robot_controller.msg import EndEffectorCommands, PadData
+from robot_controller.msg import EndEffectorCommand, EndEffectorDelta, EndEffectorGoal
 
 
 class ActionCalculator:
@@ -18,8 +17,6 @@ class ActionCalculator:
     L42 = 0.0195
     L4 = math.sqrt(math.pow(L41, 2) + math.pow(L42, 2))
 
-    QUEUE_LENGTH = 3
-
     def __init__(self):
         # Publishers
         self.joint_pub = rospy.Publisher(
@@ -28,16 +25,22 @@ class ActionCalculator:
             queue_size=10,
         )
         self.ee_pub = rospy.Publisher(
-            "/end_effector_commands",
-            EndEffectorCommands,
+            "/end_effector_command",
+            EndEffectorCommand,
             queue_size=10,
         )
 
         # Subscriber
-        self.pad_sub = rospy.Subscriber(
-            "/pad_data",
-            PadData,
-            self.pad_callback,
+        self.ee_goal_sub = rospy.Subscriber(
+            "/end_effector_goal",
+            EndEffectorGoal,
+            self.ee_goal_callback,
+            queue_size=10,
+        )
+        self.ee_delta_sub = rospy.Subscriber(
+            "/end_effector_delta",
+            EndEffectorDelta,
+            self.ee_delta_callback,
             queue_size=10,
         )
 
@@ -51,38 +54,44 @@ class ActionCalculator:
         self.pump_on = False
         self.solenoid_on = False
 
-        self.button_0_buffer = deque(maxlen=self.QUEUE_LENGTH)
-        self.button_1_buffer = deque(maxlen=self.QUEUE_LENGTH)
-        self.button_0_buffer.append(False)
-        self.button_1_buffer.append(False)
-        self.previous_button_0 = False
-
         self.x = 0.18
         self.y = 0.0
         self.z = 0.08
         self.ee_orientation = 0
 
-        self.prev_x = self.x
-        self.prev_y = self.y
-        self.prev_z = self.z
+        self.prev_x = None
+        self.prev_y = None
+        self.prev_z = None
+        self.prev_ee_orientation = None
 
         self.lock = threading.Lock()
 
         # Start input thread
-        threading.Thread(target=self.input_loop, daemon=True).start()
+        threading.Thread(target=self.control_loop, daemon=True).start()
 
         threading.Thread(target=self.publish_loop, daemon=True).start()
 
-    def input_loop(self):
+    def control_loop(self):
         while not rospy.is_shutdown():
             with self.lock:
+                if self.x is None or self.y is None or self.z is None:
+                    continue
+                if (
+                    self.x == self.prev_x
+                    and self.y == self.prev_y
+                    and self.z == self.prev_z
+                    and self.ee_orientation == self.prev_ee_orientation
+                ):
+                    continue
+
                 length_star = math.sqrt(math.pow(self.x, 2) + math.pow(self.y, 2))
                 height_star = self.z - self.L1
                 x_star = self.x
                 y_star = self.y
+                ee_orientation = self.ee_orientation
 
-            height = height_star + self.L42 * math.cos(self.ee_orientation) + self.L41 * math.sin(self.ee_orientation)
-            length = length_star + self.L42 * math.sin(self.ee_orientation) - self.L41 * math.cos(self.ee_orientation)
+            height = height_star + self.L42 * math.cos(ee_orientation) + self.L41 * math.sin(ee_orientation)
+            length = length_star + self.L42 * math.sin(ee_orientation) - self.L41 * math.cos(ee_orientation)
 
             cos_theta2 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L2, 2) - math.pow(self.L3, 2)) / (
                 2 * self.L2 * self.L3
@@ -94,11 +103,13 @@ class ActionCalculator:
                     self.x = self.prev_x
                     self.y = self.prev_y
                     self.z = self.prev_z
+                    self.ee_orientation = self.prev_ee_orientation
                 continue
             else:
                 self.prev_x = x_star
                 self.prev_y = y_star
                 self.prev_z = height_star + self.L1
+                self.prev_ee_orientation = ee_orientation
 
             sin_theta2 = math.sqrt(1 - math.pow(cos_theta2, 2))  # positive here is elbow up, negative is elbow down
             theta2 = math.atan2(sin_theta2, cos_theta2) - math.pi
@@ -109,7 +120,7 @@ class ActionCalculator:
 
             theta1 = -math.pi / 2 + alpha - beta
 
-            theta3 = -self.ee_orientation - (theta1 + theta2 + math.pi / 2)
+            theta3 = -ee_orientation - (theta1 + theta2 + math.pi / 2)
 
             theta0 = math.atan2(y_star, x_star)
 
@@ -119,39 +130,25 @@ class ActionCalculator:
                 self.theta2 = theta2
                 self.theta3 = theta3
 
-    def pad_callback(self, msg: PadData):
-        x = msg.x / 20480 - 0.8  # -0.8 -> 0.8
-        y = 1 - msg.y / 32768  # 1 -> 0
-
-        self.button_0_buffer.append(msg.buttons[0])
-        self.button_1_buffer.append(msg.buttons[1])
-
+    def ee_goal_callback(self, msg: EndEffectorGoal):
         with self.lock:
             # map to cartesian space
-            self.x = y * 0.2 + 0.1
-            self.y = -x * 0.2
+            self.x = msg.ee_x
+            self.y = msg.ee_y
+            self.z = msg.ee_z
+            self.ee_orientation = msg.ee_orientation
+            self.pump_on = msg.pump
+            self.solenoid_on = msg.solenoid
 
-            if msg.bottom_pressed:
-                self.z -= 0.001
-            elif msg.top_pressed:
-                self.z += 0.001
-
-            button_0 = all(self.button_0_buffer)
-
-            if button_0 and not self.previous_button_0:
-                self.pump_on = not self.pump_on
-
-            self.previous_button_0 = button_0
-
-            if all(self.button_1_buffer):
-                self.solenoid_on = True
-            elif not any(self.button_1_buffer):
-                self.solenoid_on = False
-
-            if msg.buttons[2]:
-                self.ee_orientation -= 0.005
-            elif msg.buttons[3]:
-                self.ee_orientation += 0.005
+    def ee_delta_callback(self, msg: EndEffectorDelta):
+        with self.lock:
+            # map to cartesian space
+            self.x += msg.delta_ee_x
+            self.y += msg.delta_ee_y
+            self.z += msg.delta_ee_z
+            self.ee_orientation += msg.delta_ee_orientation
+            self.pump_on = msg.pump
+            self.solenoid_on = msg.solenoid
 
     def publish_loop(self):
         rate = rospy.Rate(50)  # 50 Hz continuous publishing
@@ -166,7 +163,7 @@ class ActionCalculator:
 
             self.joint_pub.publish(joint_msg)
 
-            ee_msg = EndEffectorCommands()
+            ee_msg = EndEffectorCommand()
             ee_msg.header.stamp = rospy.Time.now()
             ee_msg.pump = self.pump_on
             ee_msg.solenoid = self.solenoid_on

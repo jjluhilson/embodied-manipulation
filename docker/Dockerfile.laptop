@@ -55,7 +55,12 @@ RUN wget https://www.python.org/ftp/python/3.10.15/Python-3.10.15.tgz \
 # -------------------------
 RUN python3.10 -m venv /root/mujoco_venv \
     && /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /root/mujoco_venv/bin/pip install --no-cache-dir mujoco
+    && /root/mujoco_venv/bin/pip install --no-cache-dir mujoco \
+    && /root/mujoco_venv/bin/pip install --no-cache-dir opencv-python
+
+# Sort out OpenCV fonts to stop warning
+RUN mkdir -p /root/mujoco_venv/lib/python3.10/site-packages/cv2/qt/fonts \
+    && ln -s /usr/share/fonts/truetype/dejavu/*.ttf /root/mujoco_venv/lib/python3.10/site-packages/cv2/qt/fonts/
 
 # -------------------------
 # ROS workspace
