@@ -26,6 +26,10 @@ with mujoco.viewer.launch_passive(model, data) as viewer:
             # apply latest robot joint angles
             data.qpos = socket_server.latest_qpos
 
+            # zero out velocities and accelerations to kill momentum buildup
+            data.qvel[:] = 0.0
+            data.qacc[:] = 0.0
+
             # step physics sim
             mujoco.mj_step(model, data)
 
