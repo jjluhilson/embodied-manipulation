@@ -6,6 +6,7 @@
     <mesh name="Rotating Base" content_type="model/stl" file="/root/ros_ws/src/robot_controller/meshes/Rotating Base.STL"/>
     <mesh name="Upper Arm" content_type="model/stl" file="/root/ros_ws/src/robot_controller/meshes/Upper Arm.STL"/>
     <mesh name="Lower Arm" content_type="model/stl" file="/root/ros_ws/src/robot_controller/meshes/Lower Arm.STL"/>
+    <mesh name="End Effector Mount" content_type="model/stl" file="/root/ros_ws/src/robot_controller/meshes/End Effector Mount.STL"/>
     <mesh name="End Effector" content_type="model/stl" file="/root/ros_ws/src/robot_controller/meshes/End Effector.STL"/>
   </asset>
 
@@ -22,7 +23,8 @@
           <geom type="mesh" mesh="Lower Arm"/>
           <body name="end_effector_mount_link" pos="0.124 0 0">
             <joint name="joint4" pos="0 0 0" axis="0 0 -1" range="-3.142 3.142"/>
-            <geom type="mesh" mesh="End Effector"/>
+            <geom type="mesh" mesh="End Effector Mount"/>
+            <geom pos="0.02733 0 0" quat="0.707035 0 0 0.707179" type="mesh" mesh="End Effector"/>
           </body>
         </body>
       </body>
