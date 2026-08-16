@@ -7,4 +7,14 @@
     <camera name="workspace" pos="-0.201 -0.843 0.580" xyaxes="0.959 -0.284 -0.000 0.145 0.490 0.859"/>
 
     </worldbody>
+
+    <equality>
+        <weld name="vacuum_weld"
+                body1="end_effector_link"
+                body2="cube"
+                relpose="0 0 0  1 0 0 0"
+                active="false"
+                solref="0.01 1"
+                solimp="0.95 0.99 0.001"/>
+    </equality>
 </mujoco>
