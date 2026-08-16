@@ -4,7 +4,7 @@
         <freejoint/> 
         
         <!-- size for a box is half-extents (x, y, z) from the center -->
-        <geom type="box" size="0.015 0.015 0.015" mass="0.1" rgba="0.8 0.2 0.2 1"/>
+        <geom name="cube_geom" type="box" size="0.015 0.015 0.015" mass="0.1" rgba="0.8 0.2 0.2 1"/>
         </body>
     </worldbody>
 </mujoco>
