@@ -2,9 +2,10 @@ import time
 
 import mujoco
 import mujoco.viewer
+import numpy as np
 from joint_states_socket_server import JointStatesSocketServer
 
-MODEL_PATH = "/root/ros_ws/src/robot_sim/robot_description/henry.xml"
+MODEL_PATH = "/root/ros_ws/src/robot_sim/scene/scene.xml"
 
 model = mujoco.MjModel.from_xml_path(MODEL_PATH)
 
@@ -21,8 +22,30 @@ control_dt = 1.0 / control_hz
 physics_dt = model.opt.timestep
 steps_per_control = int(control_dt / physics_dt)
 
+
+def set_free_camera_from_named(model, data, viewer, cam_name, distance=1.0):
+    """Initialize the viewer's free camera to match a named XML camera"""
+    cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, cam_name)
+    if cam_id == -1:
+        raise ValueError(f"Camera '{cam_name}' not found in the model.")
+
+    cam_pos = data.cam_xpos[cam_id]
+    cam_mat = data.cam_xmat[cam_id].reshape(3, 3)
+
+    # MuJoCo cameras look along their local -z axis
+    forward = -cam_mat[:, 2]
+
+    viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+    viewer.cam.lookat[:] = cam_pos + forward * distance
+    viewer.cam.distance = distance
+    viewer.cam.azimuth = np.degrees(np.arctan2(forward[1], forward[0]))
+    viewer.cam.elevation = np.degrees(np.arcsin(forward[2]))
+
+
 # Launch the native passive viewer
 with mujoco.viewer.launch_passive(model, data) as viewer:
+    set_free_camera_from_named(model, data, viewer, "workspace", distance=1)
+
     try:
         while viewer.is_running():
             step_start = time.perf_counter()
