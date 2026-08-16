@@ -9,7 +9,7 @@ class JointStatesSocketServer:
     DOF = 4
 
     def __init__(self, host="127.0.0.1", port=5000):
-        self.latest_qpos = np.zeros(self.DOF)
+        self.latest_ctrl = np.zeros(self.DOF)
         self.running = True
 
         # Setup TCP socket server
@@ -37,7 +37,7 @@ class JointStatesSocketServer:
                     break
                 # Unpack binary data back into floats
                 unpacked = struct.unpack(f"<{self.DOF}d", data)
-                self.latest_qpos = np.array(unpacked)
+                self.latest_ctrl = np.array(unpacked)
         except Exception as e:
             print(f"Socket connection error: {e}")
         finally:

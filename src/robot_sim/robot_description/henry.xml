@@ -1,5 +1,16 @@
 <mujoco model="henry">
-  <compiler angle="radian"/>
+  <compiler angle="radian" autolimits="true"/>
+  
+  <option integrator="implicitfast"/>
+
+  <default>
+    <default class="Joint">
+      <!-- armature applies some rotational mass to the joint to prevent infinite aceceleration -->
+      <!-- damping to absorb energy and prevent overshoot -->
+      <joint range="-3.141592654 3.141592654" armature="0.1" damping="100.0"/>
+      <position kp="5000" forcerange="-2000 2000" ctrlrange="-3.141592654 3.141592654"/>
+    </default>
+  </default>
 
   <asset>
     <mesh name="Fixed Base" content_type="model/stl" file="/root/ros_ws/src/robot_controller/meshes/Fixed Base.STL"/>
@@ -13,16 +24,20 @@
   <worldbody>
     <geom type="mesh" mesh="Fixed Base"/>
     <body name="rotating_base_link">
-      <joint name="joint1" pos="0 0 0" axis="0 0 1" range="-3.142 3.142"/>
+      <inertial pos="0.000002 0.007717 0.097505" quat="0.617071 0.786907 -0.000046 0.000061" mass="0.200000" diaginertia="0.000253 0.000222 0.000143"/>
+      <joint name="joint1" pos="0 0 0" axis="0 0 1" class="Joint"/>
       <geom type="mesh" mesh="Rotating Base"/>
       <body name="upper_arm_link" pos="0 0 0.1205" quat="0.5 -0.5 -0.5 -0.5">
-        <joint name="joint2" pos="0 0 0" axis="0 0 -1" range="-3.142 3.142"/>
+        <inertial pos="0.079441 0.000000 0.005130" quat="0.531440 0.466443 0.466452 0.531437" mass="0.150000" diaginertia="0.000366 0.000323 0.000086"/>
+        <joint name="joint2" pos="0 0 0" axis="0 0 -1" class="Joint"/>
         <geom type="mesh" mesh="Upper Arm"/>
         <body name="lower_arm_link" pos="0.14 0 0">
-          <joint name="joint3" pos="0 0 0" axis="0 0 -1" range="-3.142 3.142"/>
+          <inertial pos="0.055892 -0.000000 0.001949" quat="0.000001 0.698984 -0.000001 0.715137" mass="0.120000" diaginertia="0.000247 0.000242 0.000023"/>
+          <joint name="joint3" pos="0 0 0" axis="0 0 -1" class="Joint"/>
           <geom type="mesh" mesh="Lower Arm"/>
           <body name="end_effector_mount_link" pos="0.124 0 0">
-            <joint name="joint4" pos="0 0 0" axis="0 0 -1" range="-3.142 3.142"/>
+            <inertial pos="0.014048 0.001755 -0.000378" quat="-0.065696 0.697934 0.065428 0.710134" mass="0.020000" diaginertia="0.000007 0.000005 0.000003"/>
+            <joint name="joint4" pos="0 0 0" axis="0 0 -1" class="Joint"/>
             <geom type="mesh" mesh="End Effector Mount"/>
             <geom pos="0.02733 0 0" quat="0.707035 0 0 0.707179" type="mesh" mesh="End Effector"/>
           </body>
@@ -35,4 +50,11 @@
   <contact>
     <exclude body1="world" body2="rotating_base_link"/>
   </contact>
+  
+  <actuator>
+    <position name="joint1" joint="joint1" class="Joint"/>
+    <position name="joint2" joint="joint2" class="Joint"/>
+    <position name="joint3" joint="joint3" class="Joint"/>
+    <position name="joint4" joint="joint4" class="Joint"/>
+  </actuator>
 </mujoco>

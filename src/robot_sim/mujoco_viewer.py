@@ -17,6 +17,10 @@ socket_server = JointStatesSocketServer(host="127.0.0.1", port=5000)
 control_hz = 50
 control_dt = 1.0 / control_hz
 
+# Need to step physics model multiple times to catch up with control loop
+physics_dt = model.opt.timestep
+steps_per_control = int(control_dt / physics_dt)
+
 # Launch the native passive viewer
 with mujoco.viewer.launch_passive(model, data) as viewer:
     try:
@@ -24,14 +28,11 @@ with mujoco.viewer.launch_passive(model, data) as viewer:
             step_start = time.perf_counter()
 
             # apply latest robot joint angles
-            data.qpos = socket_server.latest_qpos
-
-            # zero out velocities and accelerations to kill momentum buildup
-            data.qvel[:] = 0.0
-            data.qacc[:] = 0.0
+            data.ctrl = socket_server.latest_ctrl
 
             # step physics sim
-            mujoco.mj_step(model, data)
+            for _ in range(steps_per_control):
+                mujoco.mj_step(model, data)
 
             # Sync changes to the viewer to update the 3D window
             viewer.sync()
