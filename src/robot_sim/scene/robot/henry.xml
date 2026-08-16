@@ -44,7 +44,6 @@
         </body>
       </body>
     </body>
-    <camera name="workspace" pos="0.630 -0.838 0.463" xyaxes="0.804 0.595 -0.000 -0.203 0.275 0.940" fovy="45"/>
   </worldbody>
 
   <contact>

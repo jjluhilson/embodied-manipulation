@@ -1,0 +1,12 @@
+<mujoco>
+    <asset>
+        <material name="lab_floor" rgba="0.65 0.65 0.65 1" reflectance="0" specular="0.1" shininess="0"/>
+    </asset>
+
+    <worldbody>
+        <body name="light_target" pos="0 0 1"/>
+        <light directional="true" diffuse=".8 .8 .8" specular=".2 .2 .2" pos="2.5 -5 5" target="light_target"/>
+
+        <geom name="floor" type="plane" size="10 10 0.1" material="lab_floor" condim="3"/>
+    </worldbody>
+</mujoco>

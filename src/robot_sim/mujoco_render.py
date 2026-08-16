@@ -4,7 +4,7 @@ import cv2
 import mujoco
 from joint_states_socket_server import JointStatesSocketServer
 
-MODEL_PATH = "/root/ros_ws/src/robot_sim/robot_description/henry.xml"
+MODEL_PATH = "/root/ros_ws/src/robot_sim/scene/scene.xml"
 
 model = mujoco.MjModel.from_xml_path(MODEL_PATH)
 
