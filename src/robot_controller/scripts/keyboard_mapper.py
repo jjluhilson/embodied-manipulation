@@ -89,9 +89,14 @@ def main():
 
             if key == "1":
                 pump = not pump
-            elif key == "2":
-                solenoid = not solenoid
-            elif key == "\x03":  # Hex code for CTRL-C
+
+            if key == "2":
+                solenoid = True
+                pump = False
+            else:
+                solenoid = False
+
+            if key == "\x03":  # Hex code for CTRL-C
                 break
 
             # Populate and publish the message
