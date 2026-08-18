@@ -18,8 +18,17 @@ if __name__ == "__main__":
 
             # Render from the "workspace" camera and show it with OpenCV
             renderer.update_scene(mujoco_env.data, camera="workspace")
-            frame = renderer.render()  # RGB
-            cv2.imshow("workspace", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+            workspace_frame = renderer.render()  # RGB
+            workspace_frame_bgr = cv2.cvtColor(workspace_frame, cv2.COLOR_RGB2BGR)
+
+            # Render from the "workspace" camera and show it with OpenCV
+            renderer.update_scene(mujoco_env.data, camera="ee_camera")
+            ee_camera_frame = renderer.render()  # RGB
+            ee_camera_frame_bgr = cv2.cvtColor(ee_camera_frame, cv2.COLOR_RGB2BGR)
+
+            combined_frame = cv2.hconcat([workspace_frame_bgr, ee_camera_frame_bgr])
+
+            cv2.imshow("Dual camera view", combined_frame)
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break

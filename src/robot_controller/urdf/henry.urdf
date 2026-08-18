@@ -128,7 +128,6 @@
     <origin xyz="0.02733 0 0" rpy="0 0 1.571"/>
   </joint>
   
-
   <link name="end_effector_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -152,4 +151,26 @@
   </joint>
 
   <link name="ee_tcp"/>
+
+  <joint name="ee_mount_to_camera_joint" type="fixed">
+    <parent link="end_effector_mount_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.05 0 0" rpy="-1.570796327 0 0.2617993878"/>
+  </joint>
+
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://robot_controller/meshes/Arducam IMX219 Autofocus v3.STL"/>
+      </geometry>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://robot_controller/meshes/Arducam IMX219 Autofocus v3.STL"/>
+      </geometry>
+    </collision>
+  </link>
 </robot>

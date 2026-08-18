@@ -1,11 +1,15 @@
 <mujoco>
+    <!-- Overrides default visual settings to view close objects -->
+    <visual>
+        <map znear="0.001" zfar="50"/> <!-- view from 1 mm to 50 m -->
+    </visual>
+
     <include file="robot/henry.xml"/>
     <include file="assets/floor.xml"/>
     <include file="assets/cube.xml"/>
 
     <worldbody>
-    <camera name="workspace" pos="-0.201 -0.843 0.580" xyaxes="0.959 -0.284 -0.000 0.145 0.490 0.859"/>
-
+        <camera name="workspace" pos="-0.201 -0.843 0.580" xyaxes="0.959 -0.284 -0.000 0.145 0.490 0.859"/>
     </worldbody>
 
     <equality>
