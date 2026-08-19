@@ -1,5 +1,6 @@
 import socket
 import struct
+import time
 import threading
 
 import numpy as np
@@ -46,7 +47,6 @@ class JointStatesSocketServer:
         try:
             while self.running:
                 data = self._recv_exact(conn, payload_size)
-                # print(f"{data=}\n{len(data)=}")
                 if not data:
                     print("Peer closed connection")
                     break
