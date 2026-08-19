@@ -4,11 +4,22 @@ import cv2
 import mujoco
 from mujoco_env import MujocoEnv
 
+
 if __name__ == "__main__":
     mujoco_env = MujocoEnv()
 
     # Offscreen renderer, viewing through the "workspace" camera
     renderer = mujoco.Renderer(mujoco_env.model, height=480, width=640)
+
+    iteration_count = 0
+    last_time = time.perf_counter()
+
+    # print(f"{dir(mujoco_env.model)=}")
+
+    print("Number of geoms:", mujoco_env.model.ngeom)
+    print("Number of meshes:", mujoco_env.model.nmesh)
+    print("Number of vertices:", mujoco_env.model.nmeshvert)
+    print("Number of faces:", mujoco_env.model.nmeshface)
 
     try:
         while True:
@@ -38,5 +49,16 @@ if __name__ == "__main__":
             sleep_time = mujoco_env.control_dt - elapsed
             if sleep_time > 0:
                 time.sleep(sleep_time)
+
+            iteration_count += 1
+
+            if iteration_count % 10 == 0:
+                current_time = time.perf_counter()
+                elapsed = current_time - last_time
+
+                frequency = 10 / elapsed
+                print(f"Loop frequency: {frequency:.2f} Hz")
+
+                last_time = current_time
     finally:
         cv2.destroyAllWindows()
