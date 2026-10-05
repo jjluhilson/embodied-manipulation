@@ -7,6 +7,9 @@ class MujocoEnv:
     MODEL_PATH = "/root/ros_ws/src/robot_sim/scene/scene.xml"
     ALIGNMENT_THRESHOLD = 0.9  # alignment tolerance for picking objects up
 
+    CONTROL_HZ = 50
+    RENDER_HZ = 25
+
     def __init__(self):
         self.model = mujoco.MjModel.from_xml_path(self.MODEL_PATH)
 
@@ -16,8 +19,8 @@ class MujocoEnv:
         # Socket receiver for joint state updates
         self.socket_server = JointStatesSocketServer(host="127.0.0.1", port=5000)
 
-        control_hz = 50
-        self.control_dt = 1.0 / control_hz
+        self.control_dt = 1.0 / self.CONTROL_HZ
+        self.render_dt = 1.0 / self.RENDER_HZ
 
         # Need to step physics model multiple times to catch up with control loop
         physics_dt = self.model.opt.timestep

@@ -28,6 +28,9 @@ def set_free_camera_from_named(model, data, viewer, cam_name, distance=1.0):
 if __name__ == "__main__":
     mujoco_env = MujocoEnv()
 
+    iteration_count = 0
+    last_time = time.perf_counter()
+
     # Launch the native passive viewer
     with mujoco.viewer.launch_passive(mujoco_env.model, mujoco_env.data) as viewer:
         set_free_camera_from_named(mujoco_env.model, mujoco_env.data, viewer, "workspace", distance=1)
@@ -45,3 +48,14 @@ if __name__ == "__main__":
             sleep_time = mujoco_env.control_dt - elapsed
             if sleep_time > 0:
                 time.sleep(sleep_time)
+
+            iteration_count += 1
+
+            if iteration_count % 10 == 0:
+                current_time = time.perf_counter()
+                elapsed = current_time - last_time
+
+                frequency = 10 / elapsed
+                print(f"Loop frequency: {frequency:.2f} Hz")
+
+                last_time = current_time
