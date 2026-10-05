@@ -160,13 +160,15 @@ class ActionCalculator:
 
             with self.lock:
                 joint_msg.position = [self.theta0, self.theta1, self.theta2, self.theta3]
+                pump_on = self.pump_on
+                solenoid_on = self.solenoid_on
 
             self.joint_pub.publish(joint_msg)
 
             ee_msg = EndEffectorCommand()
             ee_msg.header.stamp = rospy.Time.now()
-            ee_msg.pump = self.pump_on
-            ee_msg.solenoid = self.solenoid_on
+            ee_msg.pump = pump_on
+            ee_msg.solenoid = solenoid_on
 
             self.ee_pub.publish(ee_msg)
             rate.sleep()

@@ -35,10 +35,13 @@ _start_laptop:
 	-e DISABLE_ROS1_EOL_WARNINGS= \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
 	-v $(current_dir)/ruff.toml:/root/ros_ws/ruff.toml \
- 	-e ROS_MASTER_URI=http://192.168.8.244:11311 \
 	-v /tmp/.X11-unix:/tmp/.X11-unix \
 	--network=host \
 	--name=laptop_container \
+	--gpus=all \
+	-e MUJOCO_GL=egl \
+	-e LD_LIBRARY_PATH=/usr/lib/wsl/lib \
+	-v /usr/lib/wsl:/usr/lib/wsl \
 	-t \
 	laptop_image
 
