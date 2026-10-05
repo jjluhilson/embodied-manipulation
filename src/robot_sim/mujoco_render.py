@@ -4,6 +4,7 @@ import cv2
 import mujoco
 from mujoco_env import MujocoEnv
 
+
 if __name__ == "__main__":
     mujoco_env = MujocoEnv()
 
@@ -17,6 +18,16 @@ if __name__ == "__main__":
 
     start_time = time.perf_counter()
     loop_iteration = 0
+
+    iteration_count = 0
+    last_time = time.perf_counter()
+
+    # print(f"{dir(mujoco_env.model)=}")
+
+    print("Number of geoms:", mujoco_env.model.ngeom)
+    print("Number of meshes:", mujoco_env.model.nmesh)
+    print("Number of vertices:", mujoco_env.model.nmeshvert)
+    print("Number of faces:", mujoco_env.model.nmeshface)
 
     try:
         while True:
