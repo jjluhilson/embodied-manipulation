@@ -15,7 +15,7 @@ class ActionCalculator:
     L3 = 0.124
     L41 = 0.02733
     L42 = 0.02525
-    L4 = math.sqrt(math.pow(L41, 2) + math.pow(L42, 2))
+    L4 = math.sqrt(L41**2 + L42**2)
 
     def __init__(self):
         # Publishers
@@ -84,7 +84,7 @@ class ActionCalculator:
                 ):
                     continue
 
-                length_star = math.sqrt(math.pow(self.x, 2) + math.pow(self.y, 2))
+                length_star = math.sqrt(self.x**2 + self.y**2)
                 height_star = self.z - self.L1
                 x_star = self.x
                 y_star = self.y
@@ -93,9 +93,7 @@ class ActionCalculator:
             height = height_star + self.L42 * math.cos(ee_orientation) + self.L41 * math.sin(ee_orientation)
             length = length_star + self.L42 * math.sin(ee_orientation) - self.L41 * math.cos(ee_orientation)
 
-            cos_theta2 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L2, 2) - math.pow(self.L3, 2)) / (
-                2 * self.L2 * self.L3
-            )
+            cos_theta2 = -(length**2 + height**2 - self.L2**2 - self.L3**2) / (2 * self.L2 * self.L3)
 
             if abs(cos_theta2) > 1:
                 rospy.logwarn("target position outside workspace")
@@ -111,7 +109,7 @@ class ActionCalculator:
                 self.prev_z = height_star + self.L1
                 self.prev_ee_orientation = ee_orientation
 
-            sin_theta2 = math.sqrt(1 - math.pow(cos_theta2, 2))  # positive here is elbow up, negative is elbow down
+            sin_theta2 = math.sqrt(1 - cos_theta2**2)  # positive here is elbow up, negative is elbow down
             theta2 = math.atan2(sin_theta2, cos_theta2) - math.pi
 
             beta = math.atan2(-height, length)
@@ -141,12 +139,28 @@ class ActionCalculator:
             self.solenoid_on = msg.solenoid
 
     def ee_delta_callback(self, msg: EndEffectorDelta):
+        MIN_REACH_RADIUS = 0.01  # TODO: move to class def
+        MAX_HEADING_STEP_RAD = 0.35
+        # apply x and y relative to EE yaw, and z in world frame
+
         with self.lock:
-            # map to cartesian space
-            self.x += msg.delta_ee_x
-            self.y += msg.delta_ee_y
-            self.z += msg.delta_ee_z
-            self.ee_orientation += msg.delta_ee_orientation
+            # map to cartesian space. apply in end effector frame
+
+            radius = math.sqrt(self.x**2 + self.y**2)
+            heading = math.atan2(self.y, self.x)
+
+            angular_step = msg.delta_heading / radius
+            angular_step = min(angular_step, MAX_HEADING_STEP_RAD)
+
+            new_heading = heading + angular_step
+            new_radius = radius + msg.delta_length
+
+            new_radius = max(new_radius, MIN_REACH_RADIUS)
+
+            self.x = new_radius * math.cos(new_heading)
+            self.y = new_radius * math.sin(new_heading)
+            self.z += msg.delta_height
+            self.ee_orientation += msg.delta_pitch
             self.pump_on = msg.pump
             self.solenoid_on = msg.solenoid
 

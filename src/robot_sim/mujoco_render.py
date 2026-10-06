@@ -4,7 +4,6 @@ import cv2
 import mujoco
 from mujoco_env import MujocoEnv
 
-
 if __name__ == "__main__":
     mujoco_env = MujocoEnv()
 

@@ -101,10 +101,10 @@ def main():
 
             # Populate and publish the message
             msg = EndEffectorDelta()
-            msg.delta_ee_x = delta_x
-            msg.delta_ee_y = delta_y
-            msg.delta_ee_z = delta_z
-            msg.delta_ee_orientation = delta_ee_orientation
+            msg.delta_length = delta_x
+            msg.delta_heading = delta_y
+            msg.delta_height = delta_z
+            msg.delta_pitch = delta_ee_orientation
             msg.pump = pump
             msg.solenoid = solenoid
             pub.publish(msg)
