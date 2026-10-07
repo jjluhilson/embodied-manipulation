@@ -17,6 +17,9 @@ class ActionCalculator:
     L42 = 0.02525
     L4 = math.sqrt(L41**2 + L42**2)
 
+    MIN_REACH_RADIUS = 0.01  # minimum radius to prevent flipping behaviour
+    MAX_HEADING_STEP_RAD = 0.2  # maximum heading change at small radii
+
     def __init__(self):
         # Publishers
         self.joint_pub = rospy.Publisher(
@@ -64,24 +67,34 @@ class ActionCalculator:
         self.prev_z = None
         self.prev_ee_orientation = None
 
-        self.lock = threading.Lock()
+        self.lock = threading.Condition()
 
         # Start input thread
         threading.Thread(target=self.control_loop, daemon=True).start()
 
         threading.Thread(target=self.publish_loop, daemon=True).start()
 
+    def _state_changed(self):
+        return (
+            self.x is not None
+            and self.y is not None
+            and self.z is not None
+            and (
+                self.x != self.prev_x
+                or self.y != self.prev_y
+                or self.z != self.prev_z
+                or self.ee_orientation != self.prev_ee_orientation
+            )
+        )
+
     def control_loop(self):
         while not rospy.is_shutdown():
             with self.lock:
-                if self.x is None or self.y is None or self.z is None:
-                    continue
-                if (
-                    self.x == self.prev_x
-                    and self.y == self.prev_y
-                    and self.z == self.prev_z
-                    and self.ee_orientation == self.prev_ee_orientation
-                ):
+                notified = self.lock.wait_for(
+                    self._state_changed, timeout=0.5
+                )  # frees up CPU resource from busy-wait loop
+
+                if not notified:
                     continue
 
                 length_star = math.sqrt(self.x**2 + self.y**2)
@@ -137,25 +150,22 @@ class ActionCalculator:
             self.ee_orientation = msg.ee_orientation
             self.pump_on = msg.pump
             self.solenoid_on = msg.solenoid
+            self.lock.notify()
 
     def ee_delta_callback(self, msg: EndEffectorDelta):
-        MIN_REACH_RADIUS = 0.01  # TODO: move to class def
-        MAX_HEADING_STEP_RAD = 0.35
         # apply x and y relative to EE yaw, and z in world frame
 
         with self.lock:
-            # map to cartesian space. apply in end effector frame
-
             radius = math.sqrt(self.x**2 + self.y**2)
             heading = math.atan2(self.y, self.x)
 
             angular_step = msg.delta_heading / radius
-            angular_step = min(angular_step, MAX_HEADING_STEP_RAD)
+            angular_step = max(-self.MAX_HEADING_STEP_RAD, min(angular_step, self.MAX_HEADING_STEP_RAD))
 
             new_heading = heading + angular_step
             new_radius = radius + msg.delta_length
 
-            new_radius = max(new_radius, MIN_REACH_RADIUS)
+            new_radius = max(new_radius, self.MIN_REACH_RADIUS)
 
             self.x = new_radius * math.cos(new_heading)
             self.y = new_radius * math.sin(new_heading)
@@ -163,6 +173,7 @@ class ActionCalculator:
             self.ee_orientation += msg.delta_pitch
             self.pump_on = msg.pump
             self.solenoid_on = msg.solenoid
+            self.lock.notify()
 
     def publish_loop(self):
         rate = rospy.Rate(50)  # 50 Hz continuous publishing
