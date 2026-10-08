@@ -22,7 +22,7 @@ ENV LC_ALL=en_US.UTF-8
 RUN pip install ruff==0.12.12
 
 # -------------------------
-# Python 3.10 for MuJoCo
+# Python 3.12 for MuJoCo
 # -------------------------
 # 1. Install prerequisites for building Python
 RUN apt-get update && apt-get install -y \
@@ -40,27 +40,32 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Download, compile, and install Python 3.10 from source
-RUN wget https://www.python.org/ftp/python/3.10.15/Python-3.10.15.tgz \
-    && tar -xf Python-3.10.15.tgz \
-    && cd Python-3.10.15 \
+# 2. Download, compile, and install Python 3.12 from source
+RUN wget https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tgz \
+    && tar -xf Python-3.12.15.tgz \
+    && cd Python-3.12.15 \
     && ./configure --enable-optimizations \
     && make -j$(nproc) \
     && make altinstall \
     && cd .. \
-    && rm -rf Python-3.10.15 Python-3.10.15.tgz
+    && rm -rf Python-3.12.15 Python-3.12.15.tgz
 
 # -------------------------
 # MuJoCo Python environment
 # -------------------------
-RUN python3.10 -m venv /root/mujoco_venv \
+RUN python3.12 -m venv /root/mujoco_venv \
     && /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
     && /root/mujoco_venv/bin/pip install --no-cache-dir mujoco \
     && /root/mujoco_venv/bin/pip install --no-cache-dir opencv-python
 
+# lerobot dependencies
+RUN python3.12 -m venv /root/mujoco_venv \
+    && /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /root/mujoco_venv/bin/pip install 'lerobot[core_scripts]'
+
 # Sort out OpenCV fonts to stop warning
-RUN mkdir -p /root/mujoco_venv/lib/python3.10/site-packages/cv2/qt/fonts \
-    && ln -s /usr/share/fonts/truetype/dejavu/*.ttf /root/mujoco_venv/lib/python3.10/site-packages/cv2/qt/fonts/
+RUN mkdir -p /root/mujoco_venv/lib/python3.12/site-packages/cv2/qt/fonts \
+    && ln -s /usr/share/fonts/truetype/dejavu/*.ttf /root/mujoco_venv/lib/python3.12/site-packages/cv2/qt/fonts/
 
 # -------------------------
 # ROS workspace
