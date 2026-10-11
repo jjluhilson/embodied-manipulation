@@ -44,7 +44,8 @@ RUN apt-get update && apt-get install -y \
 RUN wget https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tgz \
     && tar -xf Python-3.12.15.tgz \
     && cd Python-3.12.15 \
-    && ./configure --enable-optimizations \
+    && ./configure --enable-optimizations --enable-shared \
+        LDFLAGS="-Wl,-rpath,/usr/local/lib" \
     && make -j$(nproc) \
     && make altinstall \
     && cd .. \
@@ -58,9 +59,12 @@ RUN python3.12 -m venv /root/mujoco_venv \
     && /root/mujoco_venv/bin/pip install --no-cache-dir mujoco \
     && /root/mujoco_venv/bin/pip install --no-cache-dir opencv-python
 
+RUN apt-get update && apt-get install -y \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 # lerobot dependencies
-RUN python3.12 -m venv /root/mujoco_venv \
-    && /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
+RUN /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
     && /root/mujoco_venv/bin/pip install 'lerobot[core_scripts]'
 
 # Sort out OpenCV fonts to stop warning
