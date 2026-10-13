@@ -43,6 +43,16 @@ class Dataset:
                         "shape": (6,),
                         "names": ["state"],  # heading, length, height, pitch, pump, solenoid
                     },
+                    "initial_cube_position": {
+                        "dtype": "float32",
+                        "shape": (3,),
+                        "names": ["initial_cube_position"],  # x, y, z
+                    },
+                    "plate_position": {
+                        "dtype": "float32",
+                        "shape": (3,),
+                        "names": ["plate_position"],  # x, y, z
+                    },
                     "action": {
                         "dtype": "float32",
                         "shape": (6,),

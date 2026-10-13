@@ -4,12 +4,23 @@ from joint_states_socket_server import JointStatesSocketServer
 
 
 class Cube:
-    def __init__(self, model: mujoco.MjModel):
+    def __init__(self, model: mujoco.MjModel, data: mujoco.MjData):
         self.body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cube")
         self.geom_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "cube_geom")
         self.joint_id = model.body_jntadr[self.body_id]
         self.qpos_addr = model.jnt_qposadr[self.joint_id]
         self.dof_adr = model.body_dofadr[self.body_id]
+
+        self.initial_position = data.qpos[self.qpos_addr : self.qpos_addr + 3]
+
+
+class Plate:
+    def __init__(self, model: mujoco.MjModel, data: mujoco.MjData):
+        self.body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "target_plate")
+        self.geom_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "target_plate_geom")
+        self.mocap_idx = model.body_mocapid[self.body_id]
+
+        self.initial_position = data.mocap_pos[self.mocap_idx]
 
 
 class MujocoEnv:
@@ -39,9 +50,9 @@ class MujocoEnv:
         self.weld_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_EQUALITY, "vacuum_weld")
         self.ee_body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "end_effector_link")
         self.suction_geom_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "suction_face")
-        self.platform_geom_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "target_plate_geom")
 
-        self.cube = Cube(self.model)
+        self.cube = Cube(self.model, self.data)
+        self.plate = Plate(self.model, self.data)
 
         self.attached = False
 
@@ -62,14 +73,35 @@ class MujocoEnv:
         self.socket_server.close()
 
     def randomise_cube_position(self):
-        self.data.qpos[self.cube.qpos_addr : self.cube.qpos_addr + 3] = [
-            np.random.uniform(0.15, 0.35),
-            np.random.uniform(-0.15, 0.15),
-            0.1,
+        r = 0.25 * np.sqrt(np.random.uniform(0, 1))
+        theta = np.random.uniform(-np.pi / 2, np.pi / 2)
+        new_position = [
+            r * np.cos(theta),
+            r * np.sin(theta),
+            0.03,
         ]
+
+        self.data.qpos[self.cube.qpos_addr : self.cube.qpos_addr + 3] = new_position
         self.data.qpos[self.cube.qpos_addr + 3 : self.cube.qpos_addr + 7] = [1, 0, 0, 0]  # nominal orientation
 
         self.data.qvel[:] = 0
+        mujoco.mj_forward(self.model, self.data)
+
+        self.cube.initial_position = new_position
+
+    def randomise_plate_position(self):
+        r = 0.25 * np.sqrt(np.random.uniform(0, 1))
+        theta = np.random.uniform(-np.pi / 2, np.pi / 2)
+        new_position = [
+            r * np.cos(theta),
+            r * np.sin(theta),
+            0.03,
+        ]
+
+        self.plate.initial_position = new_position
+
+        self.data.mocap_pos[self.plate.mocap_idx] = new_position
+
         mujoco.mj_forward(self.model, self.data)
 
     @property
@@ -94,7 +126,7 @@ class MujocoEnv:
         return False
 
     @property
-    def cube_rested_on_platform(self):
+    def cube_rested_on_plate(self):
         if self.attached:
             return False
 
@@ -105,11 +137,11 @@ class MujocoEnv:
         supported = False
         for i in range(self.data.ncon):
             contact = self.data.contact[i]
-            if {contact.geom1, contact.geom2} != {self.platform_geom_id, self.cube.geom_id}:
+            if {contact.geom1, contact.geom2} != {self.plate.geom_id, self.cube.geom_id}:
                 continue
 
             nz = contact.frame[2]
-            if contact.geom1 == self.cube.geom_id:  # flip so nz > 0 is always when cube is above platform
+            if contact.geom1 == self.cube.geom_id:  # flip so nz > 0 is always when cube is above plate
                 nz = -nz
 
             if nz > SUPPORT_NORMAL_THRESHOLD:  # nz = arccos(contact angle)
