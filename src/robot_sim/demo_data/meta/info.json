@@ -37,6 +37,24 @@
                 "state"
             ]
         },
+        "initial_cube_position": {
+            "dtype": "float32",
+            "shape": [
+                3
+            ],
+            "names": [
+                "initial_cube_position"
+            ]
+        },
+        "plate_position": {
+            "dtype": "float32",
+            "shape": [
+                3
+            ],
+            "names": [
+                "plate_position"
+            ]
+        },
         "action": {
             "dtype": "float32",
             "shape": [
@@ -83,7 +101,7 @@
         }
     },
     "total_episodes": 1,
-    "total_frames": 1740,
+    "total_frames": 471,
     "total_tasks": 1,
     "chunks_size": 1000,
     "data_files_size_in_mb": 100,

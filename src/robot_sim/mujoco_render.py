@@ -57,6 +57,7 @@ if __name__ == "__main__":
     last_time = time.perf_counter()
 
     mujoco_env.randomise_cube_position()
+    mujoco_env.randomise_plate_position()
 
     try:
         while True:
@@ -92,11 +93,13 @@ if __name__ == "__main__":
                         "observation.end_effector_image": ee_camera_frame,
                         "observation.state": np.array([heading, radius, height, pitch, 0.0, 0.0]).astype(np.float32),
                         "action": np.concatenate((mujoco_env.data.ctrl, [0.0, 0.0])).astype(np.float32),
-                        "task": "test task",
+                        "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
+                        "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
+                        "task": "Move the cube to the green plate",
                     },
                 )
 
-                print(f"{mujoco_env.cube_rested_on_platform}")
+                print(f"{mujoco_env.cube_rested_on_plate}")
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
