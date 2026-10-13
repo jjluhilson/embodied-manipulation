@@ -135,6 +135,8 @@ class ActionCalculator:
 
             theta0 = math.atan2(y_star, x_star)
 
+            # print(f"{theta0=:.4f}\t{length_star=:.4f}\t{self.z=:.4f}\t{ee_orientation=:.4f}")
+
             with self.lock:
                 self.theta0 = theta0
                 self.theta1 = theta1
