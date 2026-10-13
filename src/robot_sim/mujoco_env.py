@@ -3,6 +3,15 @@ import numpy as np
 from joint_states_socket_server import JointStatesSocketServer
 
 
+class Cube:
+    def __init__(self, model: mujoco.MjModel):
+        self.body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "cube")
+        self.geom_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "cube_geom")
+        self.joint_id = model.body_jntadr[self.body_id]
+        self.qpos_addr = model.jnt_qposadr[self.joint_id]
+        self.dof_adr = model.body_dofadr[self.body_id]
+
+
 class MujocoEnv:
     MODEL_PATH = "/root/ros_ws/src/robot_sim/scene/scene.xml"
     ALIGNMENT_THRESHOLD = 0.9  # alignment tolerance for picking objects up
@@ -29,9 +38,10 @@ class MujocoEnv:
         # Mujoco object IDs
         self.weld_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_EQUALITY, "vacuum_weld")
         self.ee_body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "end_effector_link")
-        self.cube_body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "cube")
         self.suction_geom_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "suction_face")
-        self.cube_geom_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "cube_geom")
+        self.platform_geom_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "target_plate_geom")
+
+        self.cube = Cube(self.model)
 
         self.attached = False
 
@@ -51,12 +61,23 @@ class MujocoEnv:
     def __del__(self):
         self.socket_server.close()
 
+    def randomise_cube_position(self):
+        self.data.qpos[self.cube.qpos_addr : self.cube.qpos_addr + 3] = [
+            np.random.uniform(0.15, 0.35),
+            np.random.uniform(-0.15, 0.15),
+            0.1,
+        ]
+        self.data.qpos[self.cube.qpos_addr + 3 : self.cube.qpos_addr + 7] = [1, 0, 0, 0]  # nominal orientation
+
+        self.data.qvel[:] = 0
+        mujoco.mj_forward(self.model, self.data)
+
     @property
     def suction_face_touching_cube(self):
         for i in range(self.data.ncon):
             contact = self.data.contact[i]
             pair = {contact.geom1, contact.geom2}
-            if pair != {self.suction_geom_id, self.cube_geom_id}:
+            if pair != {self.suction_geom_id, self.cube.geom_id}:
                 continue
 
             # contact.frame's first 3 elements are the world-frame contact normal
@@ -72,11 +93,45 @@ class MujocoEnv:
                 return True
         return False
 
+    @property
+    def cube_rested_on_platform(self):
+        if self.attached:
+            return False
+
+        REST_LINEAR_VEL = 1e-4  # m/s, cube counts as stationary below this
+        REST_ANGULAR_VEL = 1e-3  # rad/s
+        SUPPORT_NORMAL_THRESHOLD = 0.998  # contact normal must be within ~3° of vertical
+
+        supported = False
+        for i in range(self.data.ncon):
+            contact = self.data.contact[i]
+            if {contact.geom1, contact.geom2} != {self.platform_geom_id, self.cube.geom_id}:
+                continue
+
+            nz = contact.frame[2]
+            if contact.geom1 == self.cube.geom_id:  # flip so nz > 0 is always when cube is above platform
+                nz = -nz
+
+            if nz > SUPPORT_NORMAL_THRESHOLD:  # nz = arccos(contact angle)
+                supported = True
+                break
+
+        if not supported:
+            return False
+
+        qvel = self.data.qvel[self.cube.dof_adr : self.cube.dof_adr + 6]
+        linear_speed = np.linalg.norm(qvel[:3])
+        angular_speed = np.linalg.norm(qvel[3:])
+
+        return bool(
+            linear_speed < REST_LINEAR_VEL and angular_speed < REST_ANGULAR_VEL
+        )  # linear and angular velocity ~ 0
+
     def attach_cube(self):
         ee_pos = self.data.xpos[self.ee_body_id]
         ee_quat = self.data.xquat[self.ee_body_id]
-        cube_pos = self.data.xpos[self.cube_body_id]
-        cube_quat = self.data.xquat[self.cube_body_id]
+        cube_pos = self.data.xpos[self.cube.body_id]
+        cube_quat = self.data.xquat[self.cube.body_id]
 
         ee_quat_inv = np.zeros(4)
         mujoco.mju_negQuat(ee_quat_inv, ee_quat)
@@ -89,8 +144,8 @@ class MujocoEnv:
         mujoco.mju_mulQuat(rel_quat, ee_quat_inv, cube_quat)
 
         self.model.eq_data[self.weld_id, 0:3] = 0.0  # anchor: leave at body2 origin
-        self.model.eq_data[self.weld_id, 3:6] = rel_pos  # relpose position  (was [0:3])
-        self.model.eq_data[self.weld_id, 6:10] = rel_quat  # relpose quaternion (was [3:7])
+        self.model.eq_data[self.weld_id, 3:6] = rel_pos  # relpose position
+        self.model.eq_data[self.weld_id, 6:10] = rel_quat  # relpose quaternion
         self.model.eq_data[self.weld_id, 10] = 1.0  # torquescale: 1 = full torque coupling
 
         self.data.eq_active[self.weld_id] = 1

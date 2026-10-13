@@ -65,7 +65,9 @@ RUN apt-get update && apt-get install -y \
 
 # lerobot dependencies
 RUN /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /root/mujoco_venv/bin/pip install 'lerobot[core_scripts]'
+    && /root/mujoco_venv/bin/pip install 'lerobot[core_scripts]' \
+    && /root/mujoco_venv/bin/pip uninstall -y opencv-python opencv-python-headless \
+    && /root/mujoco_venv/bin/pip install --no-cache-dir opencv-python
 
 # Sort out OpenCV fonts to stop warning
 RUN mkdir -p /root/mujoco_venv/lib/python3.12/site-packages/cv2/qt/fonts \

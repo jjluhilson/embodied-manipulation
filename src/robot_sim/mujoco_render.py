@@ -1,13 +1,48 @@
+import math
 import time
 
 import cv2
 import mujoco
+import numpy as np
+from dataset_handler import Dataset
 from mujoco_env import MujocoEnv
+
+IMG_SIZE = 480
+JOINT_NAMES = ["joint1", "joint2", "joint3", "joint4"]
+
+L1 = 0.1205
+L2 = 0.14
+L3 = 0.124
+L41 = 0.02733
+L42 = 0.02525
+L4 = math.sqrt(L41**2 + L42**2)
+
+
+def forward_kinematics(theta0, theta1, theta2, theta3):
+    """Not true forward kinematics
+    Instead computing the heading,length,height,pitch in the format expected by the model"""
+    a2 = theta1 + math.pi / 2
+    a3 = theta1 + theta2 + math.pi / 2
+    pitch = -(theta1 + theta2 + theta3 + math.pi / 2)
+
+    # wrist point in the arm's vertical plane
+    length = L2 * math.cos(a2) + L3 * math.cos(a3)
+    height = L2 * math.sin(a2) + L3 * math.sin(a3)
+
+    # undo the wrist offsets your IK applies, to get the tool tip
+    radius = length - L42 * math.sin(pitch) + L41 * math.cos(pitch)
+    z = height - L42 * math.cos(pitch) - L41 * math.sin(pitch) + L1
+
+    return theta0, radius, z, pitch  # heading, radius, height, pitch
+
 
 if __name__ == "__main__":
     mujoco_env = MujocoEnv()
 
-    renderer = mujoco.Renderer(mujoco_env.model, height=480, width=480)
+    renderer = mujoco.Renderer(mujoco_env.model, height=IMG_SIZE, width=IMG_SIZE)
+
+    dataset = Dataset(fps=mujoco_env.RENDER_HZ, img_size=IMG_SIZE).dataset
+    joint_qpos_indices = np.array([mujoco_env.model.joint(name).qposadr for name in JOINT_NAMES])
 
     iteration_count = 0
     last_time = time.perf_counter()
@@ -20,6 +55,8 @@ if __name__ == "__main__":
 
     iteration_count = 0
     last_time = time.perf_counter()
+
+    mujoco_env.randomise_cube_position()
 
     try:
         while True:
@@ -43,6 +80,24 @@ if __name__ == "__main__":
 
                 cv2.imshow("Dual camera view", combined_frame)
 
+                joint_angles = mujoco_env.data.qpos[joint_qpos_indices]
+                heading, radius, height, pitch = forward_kinematics(
+                    joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
+                )
+
+                # record dataset frame
+                dataset.add_frame(
+                    {
+                        "observation.workspace_image": workspace_frame,
+                        "observation.end_effector_image": ee_camera_frame,
+                        "observation.state": np.array([heading, radius, height, pitch, 0.0, 0.0]).astype(np.float32),
+                        "action": np.concatenate((mujoco_env.data.ctrl, [0.0, 0.0])).astype(np.float32),
+                        "task": "test task",
+                    },
+                )
+
+                print(f"{mujoco_env.cube_rested_on_platform}")
+
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
 
@@ -64,4 +119,6 @@ if __name__ == "__main__":
 
             iteration_count += 1
     finally:
+        dataset.save_episode()
+        dataset.finalize()
         cv2.destroyAllWindows()
