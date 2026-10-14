@@ -81,11 +81,11 @@ def main():
                 delta_z = 0
 
             if key == "r":
-                delta_ee_orientation = step_size_rad
+                delta_ee_pitch = step_size_rad
             elif key == "f":
-                delta_ee_orientation = -step_size_rad
+                delta_ee_pitch = -step_size_rad
             else:
-                delta_ee_orientation = 0
+                delta_ee_pitch = 0
 
             if key == "1":
                 pump = not pump
@@ -101,10 +101,10 @@ def main():
 
             # Populate and publish the message
             msg = EndEffectorDelta()
-            msg.delta_length = delta_x
+            msg.delta_radius = delta_x
             msg.delta_heading = delta_y
             msg.delta_height = delta_z
-            msg.delta_pitch = delta_ee_orientation
+            msg.delta_pitch = delta_ee_pitch
             msg.pump = pump
             msg.solenoid = solenoid
             pub.publish(msg)

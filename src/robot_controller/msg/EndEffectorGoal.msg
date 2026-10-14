@@ -3,6 +3,6 @@ std_msgs/Header header
 float32 ee_x
 float32 ee_y
 float32 ee_z
-float32 ee_orientation
+float32 ee_pitch
 bool pump
 bool solenoid

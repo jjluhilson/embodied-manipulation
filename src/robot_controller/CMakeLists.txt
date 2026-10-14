@@ -14,6 +14,7 @@ add_message_files(
   EndEffectorCommand.msg
   EndEffectorGoal.msg
   EndEffectorDelta.msg
+  RobotState.msg
 )
 
 generate_messages(

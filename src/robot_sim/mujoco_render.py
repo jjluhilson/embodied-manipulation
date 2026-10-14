@@ -20,17 +20,17 @@ L4 = math.sqrt(L41**2 + L42**2)
 
 def forward_kinematics(theta0, theta1, theta2, theta3):
     """Not true forward kinematics
-    Instead computing the heading,length,height,pitch in the format expected by the model"""
+    Instead computing the heading,radius,height,pitch in the format expected by the model"""
     a2 = theta1 + math.pi / 2
     a3 = theta1 + theta2 + math.pi / 2
     pitch = -(theta1 + theta2 + theta3 + math.pi / 2)
 
     # wrist point in the arm's vertical plane
-    length = L2 * math.cos(a2) + L3 * math.cos(a3)
+    radius = L2 * math.cos(a2) + L3 * math.cos(a3)
     height = L2 * math.sin(a2) + L3 * math.sin(a3)
 
     # undo the wrist offsets your IK applies, to get the tool tip
-    radius = length - L42 * math.sin(pitch) + L41 * math.cos(pitch)
+    radius = radius - L42 * math.sin(pitch) + L41 * math.cos(pitch)
     z = height - L42 * math.cos(pitch) - L41 * math.sin(pitch) + L1
 
     return theta0, radius, z, pitch  # heading, radius, height, pitch
@@ -101,7 +101,11 @@ if __name__ == "__main__":
 
                 # print(f"{mujoco_env.cube_rested_on_plate}")
                 if mujoco_env.cube_rested_on_plate:
-                    mujoco_env.socket_server.set_arm_state(0.1, 0.2, 0.3, 0.4)
+                    rand_heading = np.random.uniform(-np.pi / 2, np.pi / 2)
+                    rand_radius = np.random.uniform(0.02, 0.25)
+                    rand_height = np.random.uniform(0.15, 0.4)
+                    rand_pitch = np.random.uniform(-np.pi / 4, np.pi / 4)
+                    mujoco_env.socket_server.set_arm_state(rand_heading, rand_radius, rand_height, rand_pitch)
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
