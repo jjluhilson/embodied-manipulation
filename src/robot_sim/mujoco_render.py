@@ -99,7 +99,9 @@ if __name__ == "__main__":
                     },
                 )
 
-                print(f"{mujoco_env.cube_rested_on_plate}")
+                # print(f"{mujoco_env.cube_rested_on_plate}")
+                if mujoco_env.cube_rested_on_plate:
+                    mujoco_env.socket_server.set_arm_state(0.1, 0.2, 0.3, 0.4)
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break

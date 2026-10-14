@@ -73,7 +73,7 @@ class MujocoEnv:
         self.socket_server.close()
 
     def randomise_cube_position(self):
-        r = 0.25 * np.sqrt(np.random.uniform(0, 1))
+        r = 0.25 * np.sqrt(np.random.uniform(0.2, 1))
         theta = np.random.uniform(-np.pi / 2, np.pi / 2)
         new_position = [
             r * np.cos(theta),
@@ -90,7 +90,7 @@ class MujocoEnv:
         self.cube.initial_position = new_position
 
     def randomise_plate_position(self):
-        r = 0.25 * np.sqrt(np.random.uniform(0, 1))
+        r = 0.25 * np.sqrt(np.random.uniform(0.25, 1))
         theta = np.random.uniform(-np.pi / 2, np.pi / 2)
         new_position = [
             r * np.cos(theta),
