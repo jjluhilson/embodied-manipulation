@@ -39,7 +39,7 @@ class PadMapper:
         self.x = 0.18
         self.y = 0.0
         self.z = 0.08
-        self.ee_orientation = 0
+        self.ee_pitch = 0
 
         self.lock = threading.Lock()
         threading.Thread(target=self.publish_loop, daemon=True).start()
@@ -74,9 +74,9 @@ class PadMapper:
                 self.solenoid_on = False
 
             if msg.buttons[2]:
-                self.ee_orientation -= 0.005
+                self.ee_pitch -= 0.005
             elif msg.buttons[3]:
-                self.ee_orientation += 0.005
+                self.ee_pitch += 0.005
 
     def publish_loop(self):
         rate = rospy.Rate(50)  # 50 Hz continuous publishing
@@ -87,7 +87,7 @@ class PadMapper:
             ee_msg.ee_x = self.x
             ee_msg.ee_y = self.y
             ee_msg.ee_z = self.z
-            ee_msg.ee_orientation = self.ee_orientation
+            ee_msg.ee_pitch = self.ee_pitch
             ee_msg.pump = self.pump_on
             ee_msg.solenoid = self.solenoid_on
 

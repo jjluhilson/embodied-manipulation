@@ -41,7 +41,7 @@ class Dataset:
                     "observation.state": {
                         "dtype": "float32",
                         "shape": (6,),
-                        "names": ["state"],  # heading, length, height, pitch, pump, solenoid
+                        "names": ["state"],  # heading, radius, height, pitch, pump, solenoid
                     },
                     "initial_cube_position": {
                         "dtype": "float32",
@@ -56,7 +56,7 @@ class Dataset:
                     "action": {
                         "dtype": "float32",
                         "shape": (6,),
-                        "names": ["action"],  # heading, length, height, pitch deltas. pump, solenoid
+                        "names": ["action"],  # heading, radius, height, pitch deltas. pump, solenoid
                     },
                 },
                 image_writer_threads=4,

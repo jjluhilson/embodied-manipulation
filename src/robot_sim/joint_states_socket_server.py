@@ -53,7 +53,12 @@ class JointStatesSocketServer:
             if self.conn is not conn:
                 return
 
-            conn.sendall(payload)
+            try:
+                conn.sendall(payload)
+            except OSError:
+                if self.conn is conn:
+                    self.conn = None
+                return
 
     def _recv_exact(self, conn: socket, size: int):
         buf = bytearray()
@@ -77,7 +82,7 @@ class JointStatesSocketServer:
 
             try:
                 while self.running:
-                    data = self._recv_exact(self.conn, payload_size)
+                    data = self._recv_exact(conn, payload_size)
                     if not data:
                         print("Peer closed connection")
                         break
@@ -87,7 +92,10 @@ class JointStatesSocketServer:
             except Exception as e:
                 print(f"Socket connection error: {e}")
             finally:
-                self.conn.close()
+                with self.conn_condition:
+                    if self.conn is conn:
+                        self.conn = None
+                        conn.close()
 
     def close(self):
         self.running = False

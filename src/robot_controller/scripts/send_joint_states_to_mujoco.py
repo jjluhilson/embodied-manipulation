@@ -6,7 +6,7 @@ import numpy as np
 import rospy
 from sensor_msgs.msg import JointState
 
-from robot_controller.msg import EndEffectorCommand
+from robot_controller.msg import EndEffectorCommand, RobotState
 
 
 class JointStateSocketClient:
@@ -27,6 +27,8 @@ class JointStateSocketClient:
 
         rospy.Subscriber("/joint_states", JointState, self.joint_callback, queue_size=10)
         rospy.Subscriber("/end_effector_command", EndEffectorCommand, self.ee_command_callback, queue_size=10)
+
+        self.pub = rospy.Publisher("/set_robot_state", RobotState, queue_size=10)
 
         threading.Thread(target=self.send_data, daemon=True).start()
         threading.Thread(target=self.receive_data, daemon=True).start()
@@ -104,8 +106,16 @@ class JointStateSocketClient:
                     rospy.logwarn("MuJoCo socket disconnected.")
                     continue
 
-                heading, radius, length, pitch = struct.unpack(response_format, data)
-                rospy.loginfo(f"Received from MuJoCo: {heading, radius, length, pitch}")
+                heading, radius, height, pitch = struct.unpack(response_format, data)
+                rospy.loginfo(f"Received from MuJoCo: {heading, radius, height, pitch}")
+
+                msg = RobotState()
+                msg.heading = heading
+                msg.radius = radius
+                msg.height = height
+                msg.pitch = pitch
+
+                self.pub.publish(msg)
 
             except socket.error as exc:
                 rospy.logerr(f"Error receiving from MuJoCo: {exc}")
