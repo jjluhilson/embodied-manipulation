@@ -29,6 +29,7 @@ class JointStateSocketClient:
         rospy.Subscriber("/end_effector_command", EndEffectorCommand, self.ee_command_callback, queue_size=10)
 
         threading.Thread(target=self.send_data, daemon=True).start()
+        threading.Thread(target=self.receive_data, daemon=True).start()
 
     def connect_socket(self):
         while not rospy.is_shutdown():
@@ -56,7 +57,6 @@ class JointStateSocketClient:
             payload = struct.pack(
                 f"<{self.DOF}d??", *latest_joint_angles, latest_pump_command, latest_solenoid_command
             )  # *object unpacks said object
-            # print(f"{payload=}\n{len(payload)=}")
 
             try:
                 self.socket.sendall(payload)
@@ -75,6 +75,40 @@ class JointStateSocketClient:
         with self.lock:
             self.latest_pump_command = msg.pump
             self.latest_solenoid_command = msg.solenoid
+
+    def _recv_exact(self, conn: socket, size: int):
+        buf = bytearray()
+        while len(buf) < size:
+            chunk = conn.recv(size - len(buf))
+            if not chunk:
+                # peer closed the connection
+                return None
+            buf.extend(chunk)
+        return bytes(buf)
+
+    def receive_data(self):
+        response_format = "<4d"
+        response_size = struct.calcsize(response_format)
+
+        while not rospy.is_shutdown():
+            conn = self.socket
+
+            if conn is None:
+                rospy.sleep(0.1)
+                continue
+
+            try:
+                data = self._recv_exact(conn, response_size)
+
+                if not data:
+                    rospy.logwarn("MuJoCo socket disconnected.")
+                    continue
+
+                heading, radius, length, pitch = struct.unpack(response_format, data)
+                rospy.loginfo(f"Received from MuJoCo: {heading, radius, length, pitch}")
+
+            except socket.error as exc:
+                rospy.logerr(f"Error receiving from MuJoCo: {exc}")
 
 
 if __name__ == "__main__":
