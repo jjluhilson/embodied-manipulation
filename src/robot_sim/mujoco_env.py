@@ -1,3 +1,5 @@
+import time
+
 import mujoco
 import numpy as np
 from joint_states_socket_server import JointStatesSocketServer
@@ -56,9 +58,18 @@ class MujocoEnv:
 
         self.attached = False
 
+        self.latest_ctrl = np.zeros(self.socket_server.DOF)
+        self.start_recording = False
+
     def step_env(self):
         # apply latest robot joint angles
-        self.data.ctrl = self.socket_server.latest_ctrl
+        self.data.ctrl = self.socket_server.latest_ctrl.copy()
+        # starts recording AFTER first input
+        if not self.start_recording and np.any(self.data.ctrl != self.latest_ctrl):
+            print("Start recording")
+            self.start_recording = True
+
+        self.latest_ctrl = self.data.ctrl.copy()
 
         if self.socket_server.latest_pump and not self.socket_server.latest_solenoid and not self.attached:
             self.try_attach_cube()
@@ -72,8 +83,28 @@ class MujocoEnv:
     def __del__(self):
         self.socket_server.close()
 
+    def reset_scene(self):
+        self.set_random_arm_state()
+        self.randomise_cube_position()
+        self.randomise_plate_position()
+        mujoco.mj_forward(self.model, self.data)
+        time.sleep(0.2)  # allow ros to catch up
+
+        self.latest_ctrl = self.socket_server.latest_ctrl.copy()
+        if self.start_recording:
+            self.start_recording = False
+            print("Stop recording")
+
+    def set_random_arm_state(self):
+        rand_heading = np.random.uniform(-np.pi / 2, np.pi / 2)
+        rand_radius = np.random.uniform(0.02, 0.25)
+        rand_height = np.random.uniform(0.15, 0.4)
+        rand_pitch = np.random.uniform(-np.pi / 4, np.pi / 4)
+
+        self.socket_server.set_arm_state(rand_heading, rand_radius, rand_height, rand_pitch)
+
     def randomise_cube_position(self):
-        r = np.random.uniform(0.02, 0.25)
+        r = np.random.uniform(0.05, 0.25)
         theta = np.random.uniform(-np.pi / 2, np.pi / 2)
         new_position = [
             r * np.cos(theta),
@@ -90,7 +121,7 @@ class MujocoEnv:
         self.cube.initial_position = new_position
 
     def randomise_plate_position(self):
-        r = np.random.uniform(0.02, 0.25)
+        r = np.random.uniform(0.1, 0.25)
         theta = np.random.uniform(-np.pi / 2, np.pi / 2)
         new_position = [
             r * np.cos(theta),

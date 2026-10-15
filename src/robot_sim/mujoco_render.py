@@ -41,7 +41,10 @@ if __name__ == "__main__":
 
     renderer = mujoco.Renderer(mujoco_env.model, height=IMG_SIZE, width=IMG_SIZE)
 
-    dataset = Dataset(fps=mujoco_env.RENDER_HZ, img_size=IMG_SIZE).dataset
+    record = input("Do you wish to record data? y/n: ").upper() == "Y"
+    if record:
+        dataset = Dataset(fps=mujoco_env.RENDER_HZ, img_size=IMG_SIZE).dataset
+
     joint_qpos_indices = np.array([mujoco_env.model.joint(name).qposadr for name in JOINT_NAMES])
 
     iteration_count = 0
@@ -56,8 +59,7 @@ if __name__ == "__main__":
     iteration_count = 0
     last_time = time.perf_counter()
 
-    mujoco_env.randomise_cube_position()
-    mujoco_env.randomise_plate_position()
+    mujoco_env.reset_scene()
 
     try:
         while True:
@@ -81,31 +83,33 @@ if __name__ == "__main__":
 
                 cv2.imshow("Dual camera view", combined_frame)
 
-                joint_angles = mujoco_env.data.qpos[joint_qpos_indices]
-                heading, radius, height, pitch = forward_kinematics(
-                    joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
-                )
+                if record and mujoco_env.start_recording:
+                    joint_angles = mujoco_env.data.qpos[joint_qpos_indices]
+                    heading, radius, height, pitch = forward_kinematics(
+                        joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
+                    )
 
-                # record dataset frame
-                dataset.add_frame(
-                    {
-                        "observation.workspace_image": workspace_frame,
-                        "observation.end_effector_image": ee_camera_frame,
-                        "observation.state": np.array([heading, radius, height, pitch, 0.0, 0.0]).astype(np.float32),
-                        "action": np.concatenate((mujoco_env.data.ctrl, [0.0, 0.0])).astype(np.float32),
-                        "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
-                        "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
-                        "task": "Move the cube to the green plate",
-                    },
-                )
+                    # record dataset frame
+                    dataset.add_frame(
+                        {
+                            "observation.workspace_image": workspace_frame,
+                            "observation.end_effector_image": ee_camera_frame,
+                            "observation.state": np.array([heading, radius, height, pitch, 0.0, 0.0]).astype(
+                                np.float32
+                            ),
+                            "action": np.concatenate((mujoco_env.data.ctrl, [0.0, 0.0])).astype(np.float32),
+                            "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
+                            "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
+                            "task": "Move the cube to the green plate",
+                        },
+                    )
 
-                # print(f"{mujoco_env.cube_rested_on_plate}")
                 if mujoco_env.cube_rested_on_plate:
-                    rand_heading = np.random.uniform(-np.pi / 2, np.pi / 2)
-                    rand_radius = np.random.uniform(0.02, 0.25)
-                    rand_height = np.random.uniform(0.15, 0.4)
-                    rand_pitch = np.random.uniform(-np.pi / 4, np.pi / 4)
-                    mujoco_env.socket_server.set_arm_state(rand_heading, rand_radius, rand_height, rand_pitch)
+                    if record:
+                        dataset.save_episode()
+                    mujoco_env.reset_scene()
+                    if record:
+                        dataset.clear_episode_buffer()
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
@@ -123,11 +127,12 @@ if __name__ == "__main__":
                 frequency = 10 / elapsed
 
                 drift = time.perf_counter() - target_time
-                print(f"Loop frequency: {frequency:.2f} Hz | drift: {drift * 1000:+.1f}ms")
+                # print(f"Loop frequency: {frequency:.2f} Hz | drift: {drift * 1000:+.1f}ms")
                 last_time = current_time
 
             iteration_count += 1
     finally:
-        dataset.save_episode()
-        dataset.finalize()
+        if record:
+            dataset.clear_episode_buffer()
+            dataset.finalize()
         cv2.destroyAllWindows()

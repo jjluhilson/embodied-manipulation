@@ -10,6 +10,10 @@ fps = 25
 
 df = pd.read_parquet(parquet_path)
 
+episodes_to_play = [2]
+
+df = df[df["episode_index"].isin(episodes_to_play)]
+
 for _, row in df.iterrows():
     images = []
 
