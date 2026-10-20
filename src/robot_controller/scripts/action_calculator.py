@@ -3,6 +3,7 @@
 import math
 import threading
 
+import kinematics.kinematics as kinematics
 import rospy
 from sensor_msgs.msg import JointState
 
@@ -10,13 +11,6 @@ from robot_controller.msg import EndEffectorCommand, EndEffectorDelta, EndEffect
 
 
 class ActionCalculator:
-    L1 = 0.1205
-    L2 = 0.14
-    L3 = 0.124
-    L41 = 0.02733
-    L42 = 0.02525
-    L4 = math.sqrt(L41**2 + L42**2)
-
     MIN_REACH_RADIUS = 0.01  # minimum radius to prevent flipping behaviour
     MAX_HEADING_STEP_RAD = 0.2  # maximum heading change at small radii
 
@@ -94,6 +88,7 @@ class ActionCalculator:
         )
 
     def control_loop(self):
+        # TODO: Move IK and robot state -> joint angles functions to new importable file
         while not rospy.is_shutdown():
             with self.lock:
                 notified = self.lock.wait_for(
@@ -103,45 +98,26 @@ class ActionCalculator:
                 if not notified:
                     continue
 
-                radius_star = math.sqrt(self.x**2 + self.y**2)
-                height_star = self.z - self.L1
-                x_star = self.x
-                y_star = self.y
+                x = self.x
+                y = self.y
+                z = self.z
                 ee_pitch = self.ee_pitch
 
-            height = height_star + self.L42 * math.cos(ee_pitch) + self.L41 * math.sin(ee_pitch)
-            radius = radius_star + self.L42 * math.sin(ee_pitch) - self.L41 * math.cos(ee_pitch)
-
-            cos_theta2 = -(radius**2 + height**2 - self.L2**2 - self.L3**2) / (2 * self.L2 * self.L3)
-
-            if abs(cos_theta2) > 1:
-                rospy.logwarn("target position outside workspace")
+            ik = kinematics.inverse_kinematics(x, y, z, ee_pitch)
+            if ik:
+                theta0, theta1, theta2, theta3 = ik
+                self.prev_x = x
+                self.prev_y = y
+                self.prev_z = z
+                self.prev_ee_pitch = ee_pitch
+            else:
+                rospy.logwarn("Target position outside workspace")
                 with self.lock:
                     self.x = self.prev_x
                     self.y = self.prev_y
                     self.z = self.prev_z
                     self.ee_pitch = self.prev_ee_pitch
                 continue
-            else:
-                self.prev_x = x_star
-                self.prev_y = y_star
-                self.prev_z = height_star + self.L1
-                self.prev_ee_pitch = ee_pitch
-
-            sin_theta2 = math.sqrt(1 - cos_theta2**2)  # positive here is elbow up, negative is elbow down
-            theta2 = math.atan2(sin_theta2, cos_theta2) - math.pi
-
-            beta = math.atan2(-height, radius)
-
-            alpha = math.atan2(self.L3 * sin_theta2, self.L2 + self.L3 * -cos_theta2)
-
-            theta1 = -math.pi / 2 + alpha - beta
-
-            theta3 = -ee_pitch - (theta1 + theta2 + math.pi / 2)
-
-            theta0 = math.atan2(y_star, x_star)
-
-            # print(f"{theta0=:.4f}\t{radius_star=:.4f}\t{self.z=:.4f}\t{ee_pitch=:.4f}")
 
             with self.lock:
                 self.theta0 = theta0

@@ -1,4 +1,5 @@
 import time
+from typing import Tuple
 
 import mujoco
 import numpy as np
@@ -32,14 +33,18 @@ class MujocoEnv:
     CONTROL_HZ = 50
     RENDER_HZ = 25
 
-    def __init__(self):
+    DEFAULT_DOF = 4
+
+    def __init__(self, listen_to_ros: bool = True):
         self.model = mujoco.MjModel.from_xml_path(self.MODEL_PATH)
 
         self.data = mujoco.MjData(self.model)
         mujoco.mj_forward(self.model, self.data)
 
         # Socket receiver for joint state updates
-        self.socket_server = JointStatesSocketServer(host="127.0.0.1", port=5000)
+        self.listen_to_ros = listen_to_ros
+        if self.listen_to_ros:
+            self.socket_server = JointStatesSocketServer(host="127.0.0.1", port=5000)
 
         self.control_dt = 1.0 / self.CONTROL_HZ
         self.render_dt = 1.0 / self.RENDER_HZ
@@ -58,12 +63,17 @@ class MujocoEnv:
 
         self.attached = False
 
-        self.latest_ctrl = np.zeros(self.socket_server.DOF)
+        self.latest_ctrl = np.zeros(self.socket_server.DOF if self.listen_to_ros else self.DEFAULT_DOF)
+        self.pump = False
+        self.solenoid = False
         self.start_recording = False
 
     def step_env(self):
         # apply latest robot joint angles
-        self.data.ctrl = self.socket_server.latest_ctrl.copy()
+        if self.listen_to_ros:
+            self.data.ctrl = self.socket_server.latest_ctrl.copy()
+            self.pump = self.socket_server.latest_pump
+            self.solenoid = self.socket_server.latest_solenoid
         # starts recording AFTER first input
         if not self.start_recording and np.any(self.data.ctrl != self.latest_ctrl):
             print("Start recording")
@@ -71,9 +81,9 @@ class MujocoEnv:
 
         self.latest_ctrl = self.data.ctrl.copy()
 
-        if self.socket_server.latest_pump and not self.socket_server.latest_solenoid and not self.attached:
+        if self.pump and not self.solenoid and not self.attached:
             self.try_attach_cube()
-        if self.socket_server.latest_solenoid and self.attached:
+        if self.solenoid and self.attached:
             self.release_cube()
 
         # step physics sim
@@ -81,16 +91,16 @@ class MujocoEnv:
             mujoco.mj_step(self.model, self.data)
 
     def __del__(self):
-        self.socket_server.close()
+        if self.listen_to_ros:
+            self.socket_server.close()
 
     def reset_scene(self):
         self.set_random_arm_state()
         self.randomise_cube_position()
         self.randomise_plate_position()
-        mujoco.mj_forward(self.model, self.data)
-        time.sleep(0.2)  # allow ros to catch up
 
-        self.latest_ctrl = self.socket_server.latest_ctrl.copy()
+        if self.listen_to_ros:
+            self.latest_ctrl = self.socket_server.latest_ctrl.copy()
         if self.start_recording:
             self.start_recording = False
             print("Stop recording")
@@ -101,7 +111,17 @@ class MujocoEnv:
         rand_height = np.random.uniform(0.15, 0.4)
         rand_pitch = np.random.uniform(-np.pi / 4, np.pi / 4)
 
-        self.socket_server.set_arm_state(rand_heading, rand_radius, rand_height, rand_pitch)
+        self.set_arm_state(rand_heading, rand_radius, rand_height, rand_pitch)
+
+        time.sleep(0.2)  # allow ros to catch up
+
+        self.step_env()
+
+    def set_arm_state(self, heading, radius, height, pitch):
+        if self.listen_to_ros:
+            self.socket_server.set_arm_state(heading, radius, height, pitch)
+        else:
+            ...  # TODO: local latest_ctrl
 
     def randomise_cube_position(self):
         r = np.random.uniform(0.05, 0.25)
@@ -111,6 +131,11 @@ class MujocoEnv:
             r * np.sin(theta),
             0.03,
         ]
+
+        self.set_cube_position(new_position)
+
+    def set_cube_position(self, new_position: Tuple[float, float, float]):
+        self.release_cube()
 
         self.data.qpos[self.cube.qpos_addr : self.cube.qpos_addr + 3] = new_position
         self.data.qpos[self.cube.qpos_addr + 3 : self.cube.qpos_addr + 7] = [1, 0, 0, 0]  # nominal orientation
@@ -129,11 +154,14 @@ class MujocoEnv:
             0.0005,
         ]
 
-        self.plate.initial_position = new_position
+        self.set_plate_position(new_position)
 
+    def set_plate_position(self, new_position: Tuple[float, float, float]):
         self.data.mocap_pos[self.plate.mocap_idx] = new_position
 
         mujoco.mj_forward(self.model, self.data)
+
+        self.plate.initial_position = new_position
 
     @property
     def suction_face_touching_cube(self):
