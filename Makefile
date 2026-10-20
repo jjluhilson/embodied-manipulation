@@ -31,6 +31,8 @@ start_laptop_if_not_started:
 _start_laptop:
 	docker run \
 	--detach \
+	--memory=4g \
+	--memory-swap=4g \
 	-e DISPLAY \
 	-e DISABLE_ROS1_EOL_WARNINGS= \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \

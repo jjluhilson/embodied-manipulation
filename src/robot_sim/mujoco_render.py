@@ -18,7 +18,7 @@ L42 = 0.02525
 L4 = math.sqrt(L41**2 + L42**2)
 
 
-def forward_kinematics(theta0, theta1, theta2, theta3):
+def forward_kinematics(theta0, theta1, theta2, theta3):  # TODO: move to kinematics.py
     """Not true forward kinematics
     Instead computing the heading,radius,height,pitch in the format expected by the model"""
     a2 = theta1 + math.pi / 2
@@ -94,17 +94,19 @@ if __name__ == "__main__":
                         {
                             "observation.workspace_image": workspace_frame,
                             "observation.end_effector_image": ee_camera_frame,
-                            "observation.state": np.array([heading, radius, height, pitch, 0.0, 0.0]).astype(
-                                np.float32
-                            ),
-                            "action": np.concatenate((mujoco_env.data.ctrl, [0.0, 0.0])).astype(np.float32),
+                            "observation.state": np.array(
+                                [heading, radius, height, pitch, mujoco_env.pump, mujoco_env.solenoid]
+                            ).astype(np.float32),
+                            "action": np.concatenate(  # this is same as robot state. need action DELTAS
+                                (mujoco_env.data.ctrl, [mujoco_env.pump, mujoco_env.solenoid])
+                            ).astype(np.float32),
                             "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
                             "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
                             "task": "Move the cube to the green plate",
                         },
                     )
 
-                if mujoco_env.cube_rested_on_plate:
+                if mujoco_env.cube_rested_on_plate:  # stops too fast, give it a few frames
                     if record:
                         dataset.save_episode()
                     mujoco_env.reset_scene()
@@ -126,7 +128,7 @@ if __name__ == "__main__":
                 elapsed = current_time - last_time
                 frequency = 10 / elapsed
 
-                drift = time.perf_counter() - target_time
+                # drift = time.perf_counter() - target_time
                 # print(f"Loop frequency: {frequency:.2f} Hz | drift: {drift * 1000:+.1f}ms")
                 last_time = current_time
 

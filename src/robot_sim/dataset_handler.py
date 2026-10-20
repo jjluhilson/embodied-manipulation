@@ -1,5 +1,8 @@
 import os
+from dataclasses import dataclass
+from typing import Tuple
 
+import numpy as np
 from lerobot.datasets import LeRobotDataset
 
 
@@ -63,3 +66,38 @@ class Dataset:
             )
         else:
             self.dataset = LeRobotDataset.resume(self.REPO_ID, self.DATASET_DIR)
+
+
+@dataclass
+class Frame:
+    episode_index: int
+    frame_index: int  # index within the episode
+    timestamp: float
+    workspace_image: np.ndarray  # (H, W, 3) uint8 RGB
+    end_effector_image: np.ndarray  # (H, W, 3) uint8 RGB
+    state: np.ndarray  # (6,) heading, radius, height, pitch, pump, solenoid
+    action: np.ndarray  # (6,) heading, radius, height, pitch deltas, pump, solenoid
+    initial_cube_position: np.ndarray  # (3,) x, y, z
+    plate_position: np.ndarray  # (3,) x, y, z
+
+
+class DatasetSampler:
+    REPO_ID = "jjluhilson/henry_pnp_repo"
+    DATASET_DIR = "/root/ros_ws/src/robot_sim/demo_data/"
+
+    def __init__(self):
+        self.dataset = LeRobotDataset(self.REPO_ID, root=self.DATASET_DIR)
+        self.fps = self.dataset.fps
+
+    @property
+    def num_episodes(self) -> int:
+        return self.dataset.meta.total_episodes
+
+    def episode_indexes(self, ep_idx: int) -> Tuple[int, int]:
+        episode = self.dataset.meta.episodes[ep_idx]
+        start, end = episode["dataset_from_index"], episode["dataset_to_index"]
+        return start, end
+
+    def episode(self, ep_idx):
+        start_idx, end_idx = self.episode_indexes(ep_idx)
+        return self.dataset[start_idx:end_idx]
