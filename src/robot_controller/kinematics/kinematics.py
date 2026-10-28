@@ -1,5 +1,10 @@
+from __future__ import annotations
+
 import math
+from dataclasses import dataclass
 from typing import Optional, Tuple
+
+import numpy as np
 
 L1 = 0.1205
 L2 = 0.14
@@ -9,28 +14,80 @@ L42 = 0.02525
 L4 = math.sqrt(L41**2 + L42**2)
 
 
-def robot_state_to_joint_angles(
-    heading: float, radius: float, height: float, ee_pitch: float
-) -> Optional[Tuple[float, float, float, float]]:
-    x, y, z, ee_pitch = robot_state_to_ee_pose(heading, radius, height, ee_pitch)
-    return inverse_kinematics(x, y, z, ee_pitch)
+@dataclass
+class RobotState:
+    MIN_REACH_RADIUS = 0.01  # minimum radius to prevent flipping behaviour
+    MAX_HEADING_STEP_RAD = 0.2  # maximum heading change at small radii
+
+    heading: float
+    radius: float
+    height: float
+    ee_pitch: bool
+    pump: bool
+    solenoid: bool
+
+    def __add__(self, delta: RobotStateDelta) -> RobotState:
+        if not isinstance(delta, RobotStateDelta):
+            return NotImplemented
+
+        delta_heading_arc_length = delta.heading
+        delta_heading_rad = delta_heading_arc_length / self.robot_state.radius
+        delta_heading_rad_clamped = np.clip(
+            delta_heading_rad, -self.MAX_HEADING_STEP_RAD, self.MAX_HEADING_STEP_RAD
+        )  # TODO: Make sure the clamped heading is the recorded one
+
+        return RobotState(
+            heading=self.heading + delta_heading_rad_clamped,
+            radius=self.radius + delta.radius,
+            height=self.height + delta.height,
+            ee_pitch=self.ee_pitch + delta.ee_pitch,
+            pump=delta.pump,
+            solenoid=delta.solenoid,
+        )
 
 
-def robot_state_to_ee_pose(
-    heading: float, radius: float, height: float, ee_pitch: float
-) -> Tuple[float, float, float, float]:
-    x = radius * math.cos(heading)
-    y = radius * math.sin(heading)
-    z = height
-    return x, y, z, ee_pitch
+@dataclass
+class RobotStateDelta:
+    heading: float  # delta in arc-length in m
+    radius: float  # delta in m
+    height: float  # delta in m
+    ee_pitch: bool  # delta in rad
+    pump: bool  # pump state NOT delta
+    solenoid: bool  # solenoid state NOT delta
+
+
+@dataclass
+class CartesianTarget:
+    x: float
+    y: float
+    z: float
+    ee_pitch: float
+    pump: bool
+    solenoid: bool
+
+
+# def robot_state_to_joint_angles(
+#     heading: float, radius: float, height: float, ee_pitch: float
+# ) -> Optional[Tuple[float, float, float, float]]:
+#     x, y, z, ee_pitch = robot_state_to_ee_pose(heading, radius, height, ee_pitch)
+#     return inverse_kinematics(x, y, z, ee_pitch)
+
+
+# def robot_state_to_ee_pose(
+#     heading: float, radius: float, height: float, ee_pitch: float
+# ) -> Tuple[float, float, float, float]:
+#     x = radius * math.cos(heading)
+#     y = radius * math.sin(heading)
+#     z = height
+#     return x, y, z, ee_pitch
 
 
 def inverse_kinematics(
-    x: float, y: float, z: float, ee_pitch: float
+    state: RobotState,
 ) -> Optional[Tuple[float, float, float, float]]:  # 4 joint angles or None if out of work limits
     # Compute radius and height for arm linkage (not including end effector)
-    radius_star = math.sqrt(x**2 + y**2) + L42 * math.sin(ee_pitch) - L41 * math.cos(ee_pitch)
-    height_star = z - L1 + L42 * math.cos(ee_pitch) + L41 * math.sin(ee_pitch)
+    radius_star = state.radius + L42 * math.sin(state.ee_pitch) - L41 * math.cos(state.ee_pitch)
+    height_star = state.height - L1 + L42 * math.cos(state.ee_pitch) + L41 * math.sin(state.ee_pitch)
 
     cos_theta2 = -(radius_star**2 + height_star**2 - L2**2 - L3**2) / (2 * L2 * L3)
 
@@ -46,8 +103,19 @@ def inverse_kinematics(
 
     theta1 = -math.pi / 2 + alpha - beta
 
-    theta3 = -ee_pitch - (theta1 + theta2 + math.pi / 2)
+    theta3 = -state.ee_pitch - (theta1 + theta2 + math.pi / 2)
 
-    theta0 = math.atan2(y, x)
+    theta0 = state.heading
 
     return theta0, theta1, theta2, theta3
+
+
+def reachable(state: RobotState) -> bool:
+    radius_star = state.radius + L42 * math.sin(state.ee_pitch) - L41 * math.cos(state.ee_pitch)
+    height_star = state.height - L1 + L42 * math.cos(state.ee_pitch) + L41 * math.sin(state.ee_pitch)
+
+    cos_theta2 = -(radius_star**2 + height_star**2 - L2**2 - L3**2) / (2 * L2 * L3)
+
+    if abs(cos_theta2) > 1:  # Target pose is unreachable
+        return False
+    return True

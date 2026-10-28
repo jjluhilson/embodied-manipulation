@@ -28,9 +28,7 @@ def get_key(settings, timeout):
 def main():
     rospy.init_node("keyboard_to_cartesian_node")
 
-    # --- Configurable Parameters ---
-    # You can change these via rosrun or a launch file
-    step_size_m = 0.01
+    step_size_m = 0.01  # m (direct or arc-length for heading)
     step_size_rad = 0.05  # 2.86 deg
     frequency = 10.0  # Hz
 
@@ -60,25 +58,25 @@ def main():
 
             # Update position based on input
             if key == "w":
-                delta_x = step_size_m
+                delta_radius = step_size_m
             elif key == "s":
-                delta_x = -step_size_m
+                delta_radius = -step_size_m
             else:
-                delta_x = 0
+                delta_radius = 0
 
             if key == "a":
-                delta_y = step_size_m
+                delta_heading = step_size_m
             elif key == "d":
-                delta_y = -step_size_m
+                delta_heading = -step_size_m
             else:
-                delta_y = 0
+                delta_heading = 0
 
             if key == "q":
-                delta_z = step_size_m
+                delta_height = step_size_m
             elif key == "e":
-                delta_z = -step_size_m
+                delta_height = -step_size_m
             else:
-                delta_z = 0
+                delta_height = 0
 
             if key == "r":
                 delta_ee_pitch = step_size_rad
@@ -101,9 +99,9 @@ def main():
 
             # Populate and publish the message
             msg = EndEffectorDelta()
-            msg.delta_radius = delta_x
-            msg.delta_heading = delta_y
-            msg.delta_height = delta_z
+            msg.delta_radius = delta_radius
+            msg.delta_heading = delta_heading
+            msg.delta_height = delta_height
             msg.delta_pitch = delta_ee_pitch
             msg.pump = pump
             msg.solenoid = solenoid

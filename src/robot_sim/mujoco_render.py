@@ -106,7 +106,7 @@ if __name__ == "__main__":
                         },
                     )
 
-                if mujoco_env.cube_rested_on_plate:  # stops too fast, give it a few frames
+                if mujoco_env.cube_rested_on_plate:  # TODO: stops too fast, give it a few frames
                     if record:
                         dataset.save_episode()
                     mujoco_env.reset_scene()
