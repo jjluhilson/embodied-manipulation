@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 
-import math
 import threading
 
 import kinematics.kinematics as kinematics
 import rospy
+from kinematics.kinematics import CartesianTarget, RobotState, RobotStateDelta
+from kinematics.robot_state import RobotStateTracker
 from sensor_msgs.msg import JointState
 
-from robot_controller.msg import EndEffectorCommand, EndEffectorDelta, EndEffectorGoal, RobotState
+from robot_controller.msg import (
+    EndEffectorCommand,
+    EndEffectorDelta,
+    EndEffectorGoal,
+    RobotStateMsg,
+)  # TODO: Other msg types end in Msg
 
 
 class ActionCalculator:
-    MIN_REACH_RADIUS = 0.01  # minimum radius to prevent flipping behaviour
-    MAX_HEADING_STEP_RAD = 0.2  # maximum heading change at small radii
-
     def __init__(self):
         # Publishers
+        # TODO: JUST ONE PUBLISHER
         self.joint_pub = rospy.Publisher(
             "/joint_states",
             JointState,
@@ -42,30 +46,14 @@ class ActionCalculator:
         )
         self.ee_delta_sub = rospy.Subscriber(
             "/set_robot_state",
-            RobotState,
+            RobotStateMsg,
             self.set_robot_state_callback,
             queue_size=10,
         )
 
         self.joint_names = ["joint1", "joint2", "joint3", "joint4"]
 
-        self.theta0 = 0.0
-        self.theta1 = 0.0
-        self.theta2 = 0.0
-        self.theta3 = 0.0
-
-        self.pump_on = False
-        self.solenoid_on = False
-
-        self.x = 0.18
-        self.y = 0.0
-        self.z = 0.08
-        self.ee_pitch = 0
-
-        self.prev_x = None
-        self.prev_y = None
-        self.prev_z = None
-        self.prev_ee_pitch = None
+        self.robot_state_tracker = RobotStateTracker()
 
         self.lock = threading.Condition()
 
@@ -74,50 +62,15 @@ class ActionCalculator:
 
         threading.Thread(target=self.publish_loop, daemon=True).start()
 
-    def _state_changed(self):
-        return (
-            self.x is not None
-            and self.y is not None
-            and self.z is not None
-            and (
-                self.x != self.prev_x
-                or self.y != self.prev_y
-                or self.z != self.prev_z
-                or self.ee_pitch != self.prev_ee_pitch
-            )
-        )
-
     def control_loop(self):
-        # TODO: Move IK and robot state -> joint angles functions to new importable file
         while not rospy.is_shutdown():
             with self.lock:
-                notified = self.lock.wait_for(
-                    self._state_changed, timeout=0.5
-                )  # frees up CPU resource from busy-wait loop
+                notified = self.lock.wait(timeout=0.5)  # frees up CPU resource from busy-wait loop
 
                 if not notified:
                     continue
 
-                x = self.x
-                y = self.y
-                z = self.z
-                ee_pitch = self.ee_pitch
-
-            ik = kinematics.inverse_kinematics(x, y, z, ee_pitch)
-            if ik:
-                theta0, theta1, theta2, theta3 = ik
-                self.prev_x = x
-                self.prev_y = y
-                self.prev_z = z
-                self.prev_ee_pitch = ee_pitch
-            else:
-                rospy.logwarn("Target position outside workspace")
-                with self.lock:
-                    self.x = self.prev_x
-                    self.y = self.prev_y
-                    self.z = self.prev_z
-                    self.ee_pitch = self.prev_ee_pitch
-                continue
+            theta0, theta1, theta2, theta3 = kinematics.inverse_kinematics(self.robot_state_tracker.robot_state)
 
             with self.lock:
                 self.theta0 = theta0
@@ -126,48 +79,41 @@ class ActionCalculator:
                 self.theta3 = theta3
 
     def ee_goal_callback(self, msg: EndEffectorGoal):
+        goal = CartesianTarget(
+            x=msg.ee_x, y=msg.ee_y, z=msg.ee_z, ee_pitch=msg.ee_pitch, pump=msg.pump, solenoid=msg.solenoid
+        )
+
         with self.lock:
-            # map to cartesian space
-            self.x = msg.ee_x
-            self.y = msg.ee_y
-            self.z = msg.ee_z
-            self.ee_pitch = msg.ee_pitch
-            self.pump_on = msg.pump
-            self.solenoid_on = msg.solenoid
+            self.robot_state_tracker.update_state(goal=goal)
             self.lock.notify()
 
     def ee_delta_callback(self, msg: EndEffectorDelta):
         # apply x and y relative to EE yaw, and z in world frame
+        delta = RobotStateDelta(
+            heading=msg.delta_heading,
+            radius=msg.delta_radius,
+            height=msg.delta_height,
+            ee_pitch=msg.delta_pitch,
+            pump=msg.pump,
+            solenoid=msg.solenoid,
+        )
 
         with self.lock:
-            radius = math.sqrt(self.x**2 + self.y**2)
-            heading = math.atan2(self.y, self.x)
-
-            angular_step = msg.delta_heading / radius
-            angular_step = max(-self.MAX_HEADING_STEP_RAD, min(angular_step, self.MAX_HEADING_STEP_RAD))
-
-            new_heading = heading + angular_step
-            new_radius = radius + msg.delta_radius
-
-            new_radius = max(new_radius, self.MIN_REACH_RADIUS)
-
-            self.x = new_radius * math.cos(new_heading)
-            self.y = new_radius * math.sin(new_heading)
-            self.z += msg.delta_height
-            self.ee_pitch += msg.delta_pitch
-            self.pump_on = msg.pump
-            self.solenoid_on = msg.solenoid
+            self.robot_state_tracker.update_state(state_delta=delta)
             self.lock.notify()
 
     def set_robot_state_callback(self, msg):
+        state = RobotState(
+            heading=msg.heading,
+            radius=msg.radius,
+            height=msg.height,
+            ee_pitch=msg.pitch,
+            pump=msg.pump,
+            solenoid=msg.solenoid,
+        )
+
         with self.lock:
-            self.x = msg.radius * math.cos(msg.heading)
-            self.y = msg.radius * math.sin(msg.heading)
-            self.z = msg.height
-            self.ee_pitch = msg.pitch
-            # TODO:
-            # self.pump_on = msg.pump
-            # self.solenoid_on = msg.solenoid
+            self.robot_state_tracker.update_state(state=state)
             self.lock.notify()
 
     def publish_loop(self):
