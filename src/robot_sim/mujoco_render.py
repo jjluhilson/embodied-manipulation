@@ -61,6 +61,8 @@ if __name__ == "__main__":
 
     mujoco_env.reset_scene()
 
+    previous_robot_state = mujoco_env.robot_state
+
     try:
         while True:
             step_start = time.perf_counter()
@@ -83,11 +85,17 @@ if __name__ == "__main__":
 
                 cv2.imshow("Dual camera view", combined_frame)
 
+                # if record and mujoco_env.start_recording:
                 if record and mujoco_env.start_recording:
                     joint_angles = mujoco_env.data.qpos[joint_qpos_indices]
                     heading, radius, height, pitch = forward_kinematics(
                         joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
                     )
+
+                    # compute commanded robot state (action) delta since last frame was recorded
+                    robot_state = mujoco_env.robot_state
+                    delta = robot_state - previous_robot_state
+                    previous_robot_state = robot_state
 
                     # record dataset frame
                     dataset.add_frame(

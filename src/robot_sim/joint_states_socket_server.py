@@ -3,7 +3,7 @@ import struct
 import threading
 
 import numpy as np
-from kinematics.kinematics import RobotStateDelta
+from kinematics.kinematics import RobotState
 
 
 class JointStatesSocketServer:
@@ -12,7 +12,7 @@ class JointStatesSocketServer:
 
     def __init__(self, host="127.0.0.1", port=5000):
         self.latest_ctrl = np.zeros(self.DOF)
-        self.latest_state_delta = RobotStateDelta()
+        self.latest_state = RobotState()
         self.running = True
 
         self.conn = None
@@ -23,6 +23,8 @@ class JointStatesSocketServer:
         self.server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.server_socket.bind((host, port))
         self.server_socket.listen(1)
+
+        self.lock = threading.Lock()
 
         # Run socket connection handler in a background thread
         self.thread = threading.Thread(target=self._listen_loop, daemon=True)
@@ -87,18 +89,20 @@ class JointStatesSocketServer:
                     if not data:
                         print("Peer closed connection")
                         break
-                    # Unpack binary data
-                    *self.latest_ctrl, delta_heading, delta_radius, delta_height, delta_ee_pitch, pump, solenoid = (
-                        struct.unpack(f"<{self.NUM_DOUBLES}d??", data)
-                    )
-                    self.latest_state_delta = RobotStateDelta(
-                        heading=delta_heading,
-                        radius=delta_radius,
-                        height=delta_height,
-                        ee_pitch=delta_ee_pitch,
-                        pump=pump,
-                        solenoid=solenoid,
-                    )
+                    with self.lock:  # ensure latest_ctrl and latest_state stay in sync
+                        # Unpack binary data
+                        *self.latest_ctrl, heading, radius, height, ee_pitch, pump, solenoid = struct.unpack(
+                            f"<{self.NUM_DOUBLES}d??", data
+                        )
+
+                        self.latest_state = RobotState(
+                            heading=heading,
+                            radius=radius,
+                            height=height,
+                            ee_pitch=ee_pitch,
+                            pump=pump,
+                            solenoid=solenoid,
+                        )
 
             except Exception as e:
                 print(f"Socket connection error: {e}")

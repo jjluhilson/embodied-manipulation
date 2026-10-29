@@ -52,25 +52,27 @@ class JointStateSocketClient:
                     continue
 
             latest_joint_angles = latest_sim_command.joint_states.position
-            latest_robot_state_delta = latest_sim_command.robot_state_delta
 
-            delta_heading = latest_robot_state_delta.delta_heading
-            delta_radius = latest_robot_state_delta.delta_radius
-            delta_height = latest_robot_state_delta.delta_height
-            delta_pitch = latest_robot_state_delta.delta_pitch
+            # commanded robot state. corresponds directly to latest_joint_angles for sim but not for real
+            latest_robot_state = latest_sim_command.robot_state
 
-            pump = latest_robot_state_delta.ee_command.pump
-            solenoid = latest_robot_state_delta.ee_command.solenoid
+            heading = latest_robot_state.heading
+            radius = latest_robot_state.radius
+            height = latest_robot_state.height
+            pitch = latest_robot_state.pitch
+
+            pump = latest_robot_state.ee_command.pump
+            solenoid = latest_robot_state.ee_command.solenoid
 
             # Pack array of floats into binary format (8 bytes per double precision float)
-            num_doubles = self.DOF + 4  # DOF + delta heading/radius/height/pitch
+            num_doubles = self.DOF + 4  # DOF + heading/radius/height/pitch
             payload = struct.pack(
                 f"<{num_doubles}d??",
                 *latest_joint_angles,
-                delta_heading,
-                delta_radius,
-                delta_height,
-                delta_pitch,
+                heading,
+                radius,
+                height,
+                pitch,
                 pump,
                 solenoid,
             )  # *object unpacks said object
