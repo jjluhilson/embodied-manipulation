@@ -5,46 +5,41 @@ import threading
 import kinematics.kinematics as kinematics
 import rospy
 from kinematics.kinematics import CartesianTarget, RobotState, RobotStateDelta
-from kinematics.robot_state import RobotStateTracker
+from kinematics.robot_state_tracker import RobotStateTracker
 from sensor_msgs.msg import JointState
 
 from robot_controller.msg import (
-    EndEffectorCommand,
-    EndEffectorDelta,
-    EndEffectorGoal,
+    CartesianGoalMsg,
+    EndEffectorCommandMsg,
+    RobotStateDeltaMsg,
     RobotStateMsg,
-)  # TODO: Other msg types end in Msg
+    SimCommand,
+)
 
 
 class ActionCalculator:
     def __init__(self):
         # Publishers
-        # TODO: JUST ONE PUBLISHER
-        self.joint_pub = rospy.Publisher(
-            "/joint_states",
-            JointState,
-            queue_size=10,
-        )
-        self.ee_pub = rospy.Publisher(
-            "/end_effector_command",
-            EndEffectorCommand,
+        self.sim_command_pub = rospy.Publisher(
+            "/sim_command",
+            SimCommand,
             queue_size=10,
         )
 
         # Subscriber
-        self.ee_goal_sub = rospy.Subscriber(
-            "/end_effector_goal",
-            EndEffectorGoal,
-            self.ee_goal_callback,
+        self.cartesian_goal_sub = rospy.Subscriber(
+            "/cartesian_goal",
+            CartesianGoalMsg,
+            self.cartesian_goal_callback,
             queue_size=10,
         )
         self.ee_delta_sub = rospy.Subscriber(
-            "/end_effector_delta",
-            EndEffectorDelta,
-            self.ee_delta_callback,
+            "/robot_state_delta",
+            RobotStateDeltaMsg,
+            self.robot_state_delta_callback,
             queue_size=10,
         )
-        self.ee_delta_sub = rospy.Subscriber(
+        self.set_robot_state_sub = rospy.Subscriber(
             "/set_robot_state",
             RobotStateMsg,
             self.set_robot_state_callback,
@@ -54,6 +49,10 @@ class ActionCalculator:
         self.joint_names = ["joint1", "joint2", "joint3", "joint4"]
 
         self.robot_state_tracker = RobotStateTracker()
+
+        self.theta0, self.theta1, self.theta2, self.theta3 = kinematics.inverse_kinematics(
+            self.robot_state_tracker.robot_state
+        )  # set appropriate default joint angles
 
         self.lock = threading.Condition()
 
@@ -78,7 +77,7 @@ class ActionCalculator:
                 self.theta2 = theta2
                 self.theta3 = theta3
 
-    def ee_goal_callback(self, msg: EndEffectorGoal):
+    def cartesian_goal_callback(self, msg: CartesianGoalMsg):
         goal = CartesianTarget(
             x=msg.ee_x, y=msg.ee_y, z=msg.ee_z, ee_pitch=msg.ee_pitch, pump=msg.pump, solenoid=msg.solenoid
         )
@@ -87,15 +86,15 @@ class ActionCalculator:
             self.robot_state_tracker.update_state(goal=goal)
             self.lock.notify()
 
-    def ee_delta_callback(self, msg: EndEffectorDelta):
+    def robot_state_delta_callback(self, msg: RobotStateDeltaMsg):
         # apply x and y relative to EE yaw, and z in world frame
         delta = RobotStateDelta(
             heading=msg.delta_heading,
             radius=msg.delta_radius,
             height=msg.delta_height,
             ee_pitch=msg.delta_pitch,
-            pump=msg.pump,
-            solenoid=msg.solenoid,
+            pump=msg.ee_command.pump,
+            solenoid=msg.ee_command.solenoid,
         )
 
         with self.lock:
@@ -108,8 +107,8 @@ class ActionCalculator:
             radius=msg.radius,
             height=msg.height,
             ee_pitch=msg.pitch,
-            pump=msg.pump,
-            solenoid=msg.solenoid,
+            pump=msg.ee_command.pump,
+            solenoid=msg.ee_command.solenoid,
         )
 
         with self.lock:
@@ -120,23 +119,33 @@ class ActionCalculator:
         rate = rospy.Rate(50)  # 50 Hz continuous publishing
 
         while not rospy.is_shutdown():
-            joint_msg = JointState()
-            joint_msg.header.stamp = rospy.Time.now()
-            joint_msg.name = self.joint_names
-
             with self.lock:
-                joint_msg.position = [self.theta0, self.theta1, self.theta2, self.theta3]
-                pump_on = self.pump_on
-                solenoid_on = self.solenoid_on
+                joint_states = [self.theta0, self.theta1, self.theta2, self.theta3]
+                latest_robot_state_delta = self.robot_state_tracker.latest_robot_state_delta
 
-            self.joint_pub.publish(joint_msg)
+            sim_command = SimCommand()
+            sim_command.header.stamp = rospy.Time.now()
 
-            ee_msg = EndEffectorCommand()
-            ee_msg.header.stamp = rospy.Time.now()
-            ee_msg.pump = pump_on
-            ee_msg.solenoid = solenoid_on
+            joint_msg = JointState()
+            joint_msg.name = self.joint_names
+            joint_msg.position = joint_states
 
-            self.ee_pub.publish(ee_msg)
+            sim_command.joint_states = joint_msg
+
+            state_delta_msg = RobotStateDeltaMsg()
+            state_delta_msg.delta_heading = latest_robot_state_delta.heading
+            state_delta_msg.delta_radius = latest_robot_state_delta.radius
+            state_delta_msg.delta_height = latest_robot_state_delta.height
+            state_delta_msg.delta_pitch = latest_robot_state_delta.ee_pitch
+
+            ee_command_msg = EndEffectorCommandMsg()
+            ee_command_msg.pump = latest_robot_state_delta.pump
+            ee_command_msg.solenoid = latest_robot_state_delta.solenoid
+
+            state_delta_msg.ee_command = ee_command_msg
+            sim_command.robot_state_delta = state_delta_msg
+
+            self.sim_command_pub.publish(sim_command)
             rate.sleep()
 
 

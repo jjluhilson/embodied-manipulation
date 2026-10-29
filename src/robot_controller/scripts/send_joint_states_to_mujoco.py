@@ -2,11 +2,9 @@ import socket
 import struct
 import threading
 
-import numpy as np
 import rospy
-from sensor_msgs.msg import JointState
 
-from robot_controller.msg import EndEffectorCommand, RobotStateMsg
+from robot_controller.msg import RobotStateMsg, SimCommand
 
 
 class JointStateSocketClient:
@@ -16,17 +14,15 @@ class JointStateSocketClient:
         self.host = host
         self.port = port
         self.socket = None
-        self.latest_joint_angles = np.zeros(self.DOF)
-        self.latest_pump_command = False
-        self.latest_solenoid_command = False
+
+        self.latest_sim_command = None
 
         self.lock = threading.Lock()
 
         # Connect to the MuJoCo socket server with retry logic
         self.connect_socket()
 
-        rospy.Subscriber("/joint_states", JointState, self.joint_callback, queue_size=10)
-        rospy.Subscriber("/end_effector_command", EndEffectorCommand, self.ee_command_callback, queue_size=10)
+        self.sub = rospy.Subscriber("/sim_command", SimCommand, self.robot_state_callback, queue_size=10)
 
         self.pub = rospy.Publisher("/set_robot_state", RobotStateMsg, queue_size=10)
 
@@ -51,13 +47,32 @@ class JointStateSocketClient:
 
         while not rospy.is_shutdown():
             with self.lock:
-                latest_joint_angles = self.latest_joint_angles
-                latest_pump_command = self.latest_pump_command
-                latest_solenoid_command = self.latest_solenoid_command
+                latest_sim_command = self.latest_sim_command
+                if not latest_sim_command:
+                    continue
+
+            latest_joint_angles = latest_sim_command.joint_states.position
+            latest_robot_state_delta = latest_sim_command.robot_state_delta
+
+            delta_heading = latest_robot_state_delta.delta_heading
+            delta_radius = latest_robot_state_delta.delta_radius
+            delta_height = latest_robot_state_delta.delta_height
+            delta_pitch = latest_robot_state_delta.delta_pitch
+
+            pump = latest_robot_state_delta.ee_command.pump
+            solenoid = latest_robot_state_delta.ee_command.solenoid
 
             # Pack array of floats into binary format (8 bytes per double precision float)
+            num_doubles = self.DOF + 4  # DOF + delta heading/radius/height/pitch
             payload = struct.pack(
-                f"<{self.DOF}d??", *latest_joint_angles, latest_pump_command, latest_solenoid_command
+                f"<{num_doubles}d??",
+                *latest_joint_angles,
+                delta_heading,
+                delta_radius,
+                delta_height,
+                delta_pitch,
+                pump,
+                solenoid,
             )  # *object unpacks said object
 
             try:
@@ -68,15 +83,9 @@ class JointStateSocketClient:
 
             rate.sleep()
 
-    def joint_callback(self, msg):
-        if len(msg.position) > 0:
-            with self.lock:
-                self.latest_joint_angles = msg.position
-
-    def ee_command_callback(self, msg):
+    def robot_state_callback(self, msg):
         with self.lock:
-            self.latest_pump_command = msg.pump
-            self.latest_solenoid_command = msg.solenoid
+            self.latest_sim_command = msg
 
     def _recv_exact(self, conn: socket, size: int):
         buf = bytearray()

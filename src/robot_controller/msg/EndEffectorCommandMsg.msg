@@ -1,0 +1,2 @@
+bool pump
+bool solenoid

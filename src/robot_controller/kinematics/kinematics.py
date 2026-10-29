@@ -31,7 +31,7 @@ class RobotState:
             return NotImplemented
 
         delta_heading_arc_length = delta.heading
-        delta_heading_rad = delta_heading_arc_length / self.robot_state.radius
+        delta_heading_rad = delta_heading_arc_length / self.radius
         delta_heading_rad_clamped = np.clip(
             delta_heading_rad, -self.MAX_HEADING_STEP_RAD, self.MAX_HEADING_STEP_RAD
         )  # TODO: Make sure the clamped heading is the recorded one
@@ -48,12 +48,12 @@ class RobotState:
 
 @dataclass
 class RobotStateDelta:
-    heading: float  # delta in arc-length in m
-    radius: float  # delta in m
-    height: float  # delta in m
-    ee_pitch: bool  # delta in rad
-    pump: bool  # pump state NOT delta
-    solenoid: bool  # solenoid state NOT delta
+    heading: float = 0.0  # delta in arc-length in m
+    radius: float = 0.0  # delta in m
+    height: float = 0.0  # delta in m
+    ee_pitch: bool = 0.0  # delta in rad
+    pump: bool = False  # pump state NOT delta
+    solenoid: bool = False  # solenoid state NOT delta
 
 
 @dataclass

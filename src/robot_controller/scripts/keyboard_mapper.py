@@ -5,7 +5,7 @@ import tty
 
 import rospy
 
-from robot_controller.msg import EndEffectorDelta
+from robot_controller.msg import EndEffectorCommandMsg, RobotStateDeltaMsg
 
 
 def get_key(settings, timeout):
@@ -32,7 +32,7 @@ def main():
     step_size_rad = 0.05  # 2.86 deg
     frequency = 10.0  # Hz
 
-    pub = rospy.Publisher("/end_effector_delta", EndEffectorDelta, queue_size=10)
+    pub = rospy.Publisher("/robot_state_delta", RobotStateDeltaMsg, queue_size=10)
 
     # Save terminal settings to restore them later
     settings = termios.tcgetattr(sys.stdin)
@@ -98,13 +98,15 @@ def main():
                 break
 
             # Populate and publish the message
-            msg = EndEffectorDelta()
+            msg = RobotStateDeltaMsg()
             msg.delta_radius = delta_radius
             msg.delta_heading = delta_heading
             msg.delta_height = delta_height
             msg.delta_pitch = delta_ee_pitch
-            msg.pump = pump
-            msg.solenoid = solenoid
+
+            msg.ee_command = EndEffectorCommandMsg()
+            msg.ee_command.pump = pump
+            msg.ee_command.solenoid = solenoid
             pub.publish(msg)
 
             # Ensures we maintain the specified loop frequency

@@ -97,7 +97,7 @@ if __name__ == "__main__":
                             "observation.state": np.array(
                                 [heading, radius, height, pitch, mujoco_env.pump, mujoco_env.solenoid]
                             ).astype(np.float32),
-                            "action": np.concatenate(  # this is same as robot state. need action DELTAS
+                            "action": np.concatenate(  # TODO: use action deltas here
                                 (mujoco_env.data.ctrl, [mujoco_env.pump, mujoco_env.solenoid])
                             ).astype(np.float32),
                             "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),

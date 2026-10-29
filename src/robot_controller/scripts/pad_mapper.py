@@ -5,7 +5,7 @@ from collections import deque
 
 import rospy
 
-from robot_controller.msg import EndEffectorGoal, PadData
+from robot_controller.msg import CartesianGoalMsg, EndEffectorCommandMsg, PadData
 
 
 class PadMapper:
@@ -13,9 +13,9 @@ class PadMapper:
 
     def __init__(self):
         # Publishers
-        self.ee_pub = rospy.Publisher(
-            "/end_effector_goal",
-            EndEffectorGoal,
+        self.cartesian_goal_pub = rospy.Publisher(
+            "/cartesian_goal",
+            CartesianGoalMsg,
             queue_size=10,
         )
 
@@ -82,16 +82,20 @@ class PadMapper:
         rate = rospy.Rate(50)  # 50 Hz continuous publishing
 
         while not rospy.is_shutdown():
-            ee_msg = EndEffectorGoal()
-            ee_msg.header.stamp = rospy.Time.now()
-            ee_msg.ee_x = self.x
-            ee_msg.ee_y = self.y
-            ee_msg.ee_z = self.z
-            ee_msg.ee_pitch = self.ee_pitch
-            ee_msg.pump = self.pump_on
-            ee_msg.solenoid = self.solenoid_on
+            cartesian_goal_msg = CartesianGoalMsg()
+            cartesian_goal_msg.header.stamp = rospy.Time.now()
+            cartesian_goal_msg.ee_x = self.x
+            cartesian_goal_msg.ee_y = self.y
+            cartesian_goal_msg.ee_z = self.z
+            cartesian_goal_msg.ee_pitch = self.ee_pitch
 
-            self.ee_pub.publish(ee_msg)
+            ee_command_msg = EndEffectorCommandMsg()
+            ee_command_msg.pump = self.pump_on
+            ee_command_msg.solenoid = self.solenoid_on
+
+            cartesian_goal_msg.ee_command = ee_command_msg
+
+            self.ee_pub.publish(cartesian_goal_msg)
             rate.sleep()
 
 

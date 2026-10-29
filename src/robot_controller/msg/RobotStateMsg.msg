@@ -4,5 +4,4 @@ float32 heading
 float32 radius
 float32 height
 float32 pitch
-bool pump
-bool solenoid
+EndEffectorCommandMsg ee_command
