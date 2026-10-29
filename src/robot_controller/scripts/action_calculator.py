@@ -121,7 +121,7 @@ class ActionCalculator:
         while not rospy.is_shutdown():
             with self.lock:
                 joint_states = [self.theta0, self.theta1, self.theta2, self.theta3]
-                latest_robot_state_delta = self.robot_state_tracker.latest_robot_state_delta
+                robot_state = self.robot_state_tracker.robot_state
 
             sim_command = SimCommand()
             sim_command.header.stamp = rospy.Time.now()
@@ -132,18 +132,18 @@ class ActionCalculator:
 
             sim_command.joint_states = joint_msg
 
-            state_delta_msg = RobotStateDeltaMsg()
-            state_delta_msg.delta_heading = latest_robot_state_delta.heading
-            state_delta_msg.delta_radius = latest_robot_state_delta.radius
-            state_delta_msg.delta_height = latest_robot_state_delta.height
-            state_delta_msg.delta_pitch = latest_robot_state_delta.ee_pitch
+            state_msg = RobotStateMsg()
+            state_msg.heading = robot_state.heading
+            state_msg.radius = robot_state.radius
+            state_msg.height = robot_state.height
+            state_msg.pitch = robot_state.ee_pitch
 
             ee_command_msg = EndEffectorCommandMsg()
-            ee_command_msg.pump = latest_robot_state_delta.pump
-            ee_command_msg.solenoid = latest_robot_state_delta.solenoid
+            ee_command_msg.pump = robot_state.pump
+            ee_command_msg.solenoid = robot_state.solenoid
 
-            state_delta_msg.ee_command = ee_command_msg
-            sim_command.robot_state_delta = state_delta_msg
+            state_msg.ee_command = ee_command_msg
+            sim_command.robot_state = state_msg
 
             self.sim_command_pub.publish(sim_command)
             rate.sleep()

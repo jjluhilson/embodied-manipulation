@@ -19,12 +19,13 @@ class RobotState:
     MIN_REACH_RADIUS = 0.01  # minimum radius to prevent flipping behaviour
     MAX_HEADING_STEP_RAD = 0.2  # maximum heading change at small radii
 
-    heading: float
-    radius: float
-    height: float
-    ee_pitch: bool
-    pump: bool
-    solenoid: bool
+    # use defaults so everything initialises with the same default state
+    heading: float = 0.0
+    radius: float = 0.18
+    height: float = 0.08
+    ee_pitch: bool = 0.0
+    pump: bool = False
+    solenoid: bool = False
 
     def __add__(self, delta: RobotStateDelta) -> RobotState:
         if not isinstance(delta, RobotStateDelta):
@@ -43,6 +44,31 @@ class RobotState:
             ee_pitch=self.ee_pitch + delta.ee_pitch,
             pump=delta.pump,
             solenoid=delta.solenoid,
+        )
+
+    def __sub__(self, other: RobotState) -> RobotStateDelta:
+        if not isinstance(other, RobotState):
+            return NotImplemented
+
+        return RobotStateDelta(
+            heading=self.heading - other.heading,
+            radius=self.radius - other.radius,
+            height=self.height - other.height,
+            ee_pitch=self.ee_pitch - other.ee_pitch,
+            pump=self.pump,
+            solenoid=self.solenoid,
+        )
+
+    def __eq__(self, other: RobotState) -> bool:
+        if not isinstance(other, RobotState):
+            return NotImplemented
+        return (
+            self.heading == other.heading
+            and self.radius == other.radius
+            and self.height == other.height
+            and self.ee_pitch == other.ee_pitch
+            and self.pump == other.pump
+            and self.solenoid == other.solenoid
         )
 
 

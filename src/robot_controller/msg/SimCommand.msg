@@ -2,4 +2,4 @@
 std_msgs/Header header
 
 sensor_msgs/JointState joint_states
-RobotStateDeltaMsg robot_state_delta
+RobotStateMsg robot_state
