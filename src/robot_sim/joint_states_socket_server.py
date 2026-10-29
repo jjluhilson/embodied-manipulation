@@ -3,15 +3,16 @@ import struct
 import threading
 
 import numpy as np
+from kinematics.kinematics import RobotStateDelta
 
 
 class JointStatesSocketServer:
     DOF = 4
+    NUM_DOUBLES = DOF + 4  # DOF + delta heading/radius/height/pitch
 
     def __init__(self, host="127.0.0.1", port=5000):
         self.latest_ctrl = np.zeros(self.DOF)
-        self.latest_pump = False
-        self.latest_solenoid = False
+        self.latest_state_delta = RobotStateDelta()
         self.running = True
 
         self.conn = None
@@ -48,7 +49,7 @@ class JointStatesSocketServer:
         if not conn:
             return
 
-        payload = struct.pack("<4d", heading, radius, height, pitch)  # TODO: pump + solenoid
+        payload = struct.pack("<4d", heading, radius, height, pitch)  # TODO: pump + solenoid for inference time
         with self.conn_condition:
             if self.conn is not conn:
                 return
@@ -71,8 +72,8 @@ class JointStatesSocketServer:
         return bytes(buf)
 
     def _listen_loop(self):
-        # Each float64 takes 8 bytes. We expect `dof` floats. 2 booleans at the end
-        payload_size = 8 * self.DOF + 2  # TODO: use calculated size
+        # Each double takes 8 bytes
+        payload_size = 8 * self.NUM_DOUBLES + 2  # doubles + pump/solenoid
 
         while self.running:
             self._connect_socket()
@@ -86,8 +87,18 @@ class JointStatesSocketServer:
                     if not data:
                         print("Peer closed connection")
                         break
-                    # Unpack binary data back into floats
-                    *self.latest_ctrl, self.latest_pump, self.latest_solenoid = struct.unpack(f"<{self.DOF}d??", data)
+                    # Unpack binary data
+                    *self.latest_ctrl, delta_heading, delta_radius, delta_height, delta_ee_pitch, pump, solenoid = (
+                        struct.unpack(f"<{self.NUM_DOUBLES}d??", data)
+                    )
+                    self.latest_state_delta = RobotStateDelta(
+                        heading=delta_heading,
+                        radius=delta_radius,
+                        height=delta_height,
+                        ee_pitch=delta_ee_pitch,
+                        pump=pump,
+                        solenoid=solenoid,
+                    )
 
             except Exception as e:
                 print(f"Socket connection error: {e}")

@@ -18,6 +18,7 @@ class ActionExecutor:
     SOLENOID_PIN = 23
 
     def __init__(self):
+        # TODO: fix for new topics + interfaces
         self.sub = rospy.Subscriber(
             "/joint_states",
             JointState,

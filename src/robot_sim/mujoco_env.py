@@ -4,6 +4,7 @@ from typing import Tuple
 import mujoco
 import numpy as np
 from joint_states_socket_server import JointStatesSocketServer
+from kinematics.kinematics import RobotStateDelta
 
 
 class Cube:
@@ -64,16 +65,14 @@ class MujocoEnv:
         self.attached = False
 
         self.latest_ctrl = np.zeros(self.socket_server.DOF if self.listen_to_ros else self.DEFAULT_DOF)
-        self.pump = False
-        self.solenoid = False
+        self.latest_robot_state_delta = RobotStateDelta()
         self.start_recording = False
 
     def step_env(self):
         # apply latest robot joint angles
         if self.listen_to_ros:
             self.data.ctrl = self.socket_server.latest_ctrl.copy()
-            self.pump = self.socket_server.latest_pump
-            self.solenoid = self.socket_server.latest_solenoid
+            self.latest_robot_state_delta = self.socket_server.latest_state_delta
         # starts recording AFTER first input
         if not self.start_recording and np.any(self.data.ctrl != self.latest_ctrl):
             print("Start recording")
@@ -81,9 +80,9 @@ class MujocoEnv:
 
         self.latest_ctrl = self.data.ctrl.copy()
 
-        if self.pump and not self.solenoid and not self.attached:
+        if self.latest_robot_state_delta.pump and not self.latest_robot_state_delta.solenoid and not self.attached:
             self.try_attach_cube()
-        if self.solenoid and self.attached:
+        if self.latest_robot_state_delta.solenoid and self.attached:
             self.release_cube()
 
         # step physics sim

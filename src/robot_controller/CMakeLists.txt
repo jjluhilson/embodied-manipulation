@@ -13,15 +13,17 @@ catkin_python_setup()
 add_message_files(
   FILES
   PadData.msg
-  EndEffectorCommand.msg
-  EndEffectorGoal.msg
-  EndEffectorDelta.msg
+  EndEffectorCommandMsg.msg
   RobotStateMsg.msg
+  CartesianGoalMsg.msg
+  RobotStateDeltaMsg.msg
+  SimCommand.msg
 )
 
 generate_messages(
   DEPENDENCIES
   std_msgs
+  sensor_msgs
 )
 
 catkin_package(
