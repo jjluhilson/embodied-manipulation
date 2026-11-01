@@ -5,6 +5,7 @@ import cv2
 import mujoco
 import numpy as np
 from dataset_handler import Dataset
+from kinematics.kinematics import forward_kinematics
 from mujoco_env import MujocoEnv
 
 IMG_SIZE = 480
@@ -16,24 +17,6 @@ L3 = 0.124
 L41 = 0.02733
 L42 = 0.02525
 L4 = math.sqrt(L41**2 + L42**2)
-
-
-def forward_kinematics(theta0, theta1, theta2, theta3):  # TODO: move to kinematics.py
-    """Not true forward kinematics
-    Instead computing the heading,radius,height,pitch in the format expected by the model"""
-    a2 = theta1 + math.pi / 2
-    a3 = theta1 + theta2 + math.pi / 2
-    pitch = -(theta1 + theta2 + theta3 + math.pi / 2)
-
-    # wrist point in the arm's vertical plane
-    radius = L2 * math.cos(a2) + L3 * math.cos(a3)
-    height = L2 * math.sin(a2) + L3 * math.sin(a3)
-
-    # undo the wrist offsets your IK applies, to get the tool tip
-    radius = radius - L42 * math.sin(pitch) + L41 * math.cos(pitch)
-    z = height - L42 * math.cos(pitch) - L41 * math.sin(pitch) + L1
-
-    return theta0, radius, z, pitch  # heading, radius, height, pitch
 
 
 if __name__ == "__main__":
