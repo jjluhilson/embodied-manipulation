@@ -38,18 +38,36 @@ if __name__ == "__main__":
                     mujoco_env.set_cube_position(frame["initial_cube_position"])
                     mujoco_env.set_plate_position(frame["plate_position"])
 
+                    state = frame["observation.state"]
+                    mujoco_env.set_arm_state(
+                        state=kinematics.RobotState(
+                            heading=state[0],
+                            radius=state[1],
+                            height=state[2],
+                            ee_pitch=state[3],
+                            pump=state[4],
+                            solenoid=state[5],
+                        )
+                    )
+
                 step_start = time.perf_counter()
+
+                action = frame["action"].numpy()
+                mujoco_env.robot_state_tracker.update_state(
+                    state_delta=kinematics.RobotStateDelta(
+                        heading=action[0],
+                        radius=action[1],
+                        height=action[2],
+                        ee_pitch=action[3],
+                        pump=action[4],
+                        solenoid=action[5],
+                    )
+                )
 
                 mujoco_env.step_env()
                 control_step = (control_step + 1) % steps_per_render
 
                 if control_step == 0:  # render
-                    robot_state = frame["observation.state"].numpy()
-                    ctrl = kinematics.robot_state_to_joint_angles(*robot_state[:4])
-                    mujoco_env.data.ctrl = ctrl  # TODO: remove and actually try to recreate the inputs
-                    mujoco_env.pump = robot_state[4]
-                    mujoco_env.solenoid = robot_state[5]
-
                     # Render from the "workspace" camera and show it with OpenCV
                     renderer.update_scene(mujoco_env.data, camera="workspace")
                     workspace_frame = renderer.render()  # RGB

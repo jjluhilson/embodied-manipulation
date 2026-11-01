@@ -4,7 +4,7 @@ import threading
 
 import rospy
 
-from robot_controller.msg import RobotStateMsg, SimCommand
+from robot_controller.msg import EndEffectorCommandMsg, RobotStateMsg, SimCommand
 
 
 class JointStateSocketClient:
@@ -100,7 +100,7 @@ class JointStateSocketClient:
         return bytes(buf)
 
     def receive_data(self):
-        response_format = "<4d"
+        response_format = "<4d??"
         response_size = struct.calcsize(response_format)
 
         while not rospy.is_shutdown():
@@ -117,14 +117,20 @@ class JointStateSocketClient:
                     rospy.logwarn("MuJoCo socket disconnected.")
                     continue
 
-                heading, radius, height, pitch = struct.unpack(response_format, data)
-                rospy.loginfo(f"Received from MuJoCo: {heading, radius, height, pitch}")
+                heading, radius, height, pitch, pump, solenoid = struct.unpack(response_format, data)
+                rospy.loginfo(f"Received from MuJoCo: {heading, radius, height, pitch, pump, solenoid}")
 
                 msg = RobotStateMsg()
                 msg.heading = heading
                 msg.radius = radius
                 msg.height = height
                 msg.pitch = pitch
+
+                ee_command = EndEffectorCommandMsg()
+                ee_command.pump = pump
+                ee_command.solenoid = solenoid
+
+                msg.ee_command = ee_command
 
                 self.pub.publish(msg)
 
