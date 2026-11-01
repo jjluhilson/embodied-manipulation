@@ -3,6 +3,7 @@ import time
 import cv2
 import kinematics.kinematics as kinematics
 import mujoco
+import numpy as np
 from dataset_handler import DatasetSampler
 from mujoco_env import MujocoEnv
 
@@ -10,7 +11,18 @@ IMG_SIZE = 480
 JOINT_NAMES = ["joint1", "joint2", "joint3", "joint4"]
 
 
-# def play_episode(): ...
+def to_numpy(x) -> np.ndarray:
+    return x.detach().cpu().numpy() if hasattr(x, "detach") else np.asarray(x)
+
+
+def recorded_to_bgr(img) -> np.ndarray:
+    """LeRobot gives CHW float [0, 1] RGB; convert to HWC uint8 BGR for OpenCV."""
+    arr = to_numpy(img)
+    if arr.ndim == 3 and arr.shape[0] in (1, 3):
+        arr = arr.transpose(1, 2, 0)
+    if arr.dtype != np.uint8:
+        arr = (np.clip(arr, 0.0, 1.0) * 255).round().astype(np.uint8)
+    return cv2.cvtColor(np.ascontiguousarray(arr), cv2.COLOR_RGB2BGR)
 
 
 if __name__ == "__main__":
@@ -26,7 +38,9 @@ if __name__ == "__main__":
     steps_per_render = round(mujoco_env.render_dt / mujoco_env.control_dt)
 
     try:
-        for ep_idx in range(ds.num_episodes):
+        # for ep_idx in range(ds.num_episodes):
+        if True:
+            ep_idx = 0
             for frame in ds.episode(ep_idx):
                 if frame["frame_index"] == 0:
                     start_time = time.perf_counter()
@@ -38,7 +52,7 @@ if __name__ == "__main__":
                     mujoco_env.set_cube_position(frame["initial_cube_position"])
                     mujoco_env.set_plate_position(frame["plate_position"])
 
-                    state = frame["observation.state"]
+                    state = to_numpy(frame["observation.state"])
                     mujoco_env.set_arm_state(
                         state=kinematics.RobotState(
                             heading=state[0],
@@ -52,7 +66,10 @@ if __name__ == "__main__":
 
                 step_start = time.perf_counter()
 
-                action = frame["action"].numpy()
+                mujoco_env.step_env()
+                control_step = (control_step + 1) % steps_per_render
+
+                action = to_numpy(frame["action"])
                 mujoco_env.robot_state_tracker.update_state(
                     state_delta=kinematics.RobotStateDelta(
                         heading=action[0],
@@ -64,10 +81,12 @@ if __name__ == "__main__":
                     )
                 )
 
-                mujoco_env.step_env()
-                control_step = (control_step + 1) % steps_per_render
-
                 if control_step == 0:  # render
+                    recorded_workspace_frame_bgr = recorded_to_bgr(frame["observation.workspace_image"])
+                    recorded_ee_camera_frame_bgr = recorded_to_bgr(frame["observation.end_effector_image"])
+
+                    recorded_frame = cv2.hconcat([recorded_workspace_frame_bgr, recorded_ee_camera_frame_bgr])
+
                     # Render from the "workspace" camera and show it with OpenCV
                     renderer.update_scene(mujoco_env.data, camera="workspace")
                     workspace_frame = renderer.render()  # RGB
@@ -78,9 +97,11 @@ if __name__ == "__main__":
                     ee_camera_frame = renderer.render()  # RGB
                     ee_camera_frame_bgr = cv2.cvtColor(ee_camera_frame, cv2.COLOR_RGB2BGR)
 
-                    combined_frame = cv2.hconcat([workspace_frame_bgr, ee_camera_frame_bgr])
+                    live_frame = cv2.hconcat([workspace_frame_bgr, ee_camera_frame_bgr])
 
-                    cv2.imshow("Dual camera view", combined_frame)
+                    combined_frame = cv2.vconcat([recorded_frame, live_frame])
+
+                    cv2.imshow("Recorded (top) vs live (bottom)", combined_frame)
 
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
@@ -96,9 +117,6 @@ if __name__ == "__main__":
                     current_time = time.perf_counter()
                     elapsed = current_time - last_time
                     frequency = 10 / elapsed
-
-                    # drift = time.perf_counter() - target_time
-                    # print(f"Loop frequency: {frequency:.2f} Hz | drift: {drift * 1000:+.1f}ms")
                     last_time = current_time
 
                 iteration_count += 1
