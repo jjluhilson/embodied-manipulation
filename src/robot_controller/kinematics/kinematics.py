@@ -92,22 +92,6 @@ class CartesianTarget:
     solenoid: bool
 
 
-# def robot_state_to_joint_angles(
-#     heading: float, radius: float, height: float, ee_pitch: float
-# ) -> Optional[Tuple[float, float, float, float]]:
-#     x, y, z, ee_pitch = robot_state_to_ee_pose(heading, radius, height, ee_pitch)
-#     return inverse_kinematics(x, y, z, ee_pitch)
-
-
-# def robot_state_to_ee_pose(
-#     heading: float, radius: float, height: float, ee_pitch: float
-# ) -> Tuple[float, float, float, float]:
-#     x = radius * math.cos(heading)
-#     y = radius * math.sin(heading)
-#     z = height
-#     return x, y, z, ee_pitch
-
-
 def inverse_kinematics(
     state: RobotState,
 ) -> Optional[Tuple[float, float, float, float]]:  # 4 joint angles or None if out of work limits
@@ -145,3 +129,21 @@ def reachable(state: RobotState) -> bool:
     if abs(cos_theta2) > 1:  # Target pose is unreachable
         return False
     return True
+
+
+def forward_kinematics(theta0, theta1, theta2, theta3):
+    """Not true forward kinematics (pose calc)
+    Instead computing the robot state as expected by the model"""
+    a2 = theta1 + math.pi / 2
+    a3 = theta1 + theta2 + math.pi / 2
+    ee_pitch = -(theta1 + theta2 + theta3 + math.pi / 2)
+
+    # wrist point in the arm's vertical plane
+    wrist_radius = L2 * math.cos(a2) + L3 * math.cos(a3)
+    wrist_height = L2 * math.sin(a2) + L3 * math.sin(a3)
+
+    # undo the wrist offsets your IK applies, to get the tool tip
+    radius = wrist_radius - L42 * math.sin(ee_pitch) + L41 * math.cos(ee_pitch)
+    height = wrist_height - L42 * math.cos(ee_pitch) - L41 * math.sin(ee_pitch) + L1
+
+    return theta0, radius, height, ee_pitch
