@@ -46,12 +46,14 @@ class JointStatesSocketServer:
             self.conn_condition.wait_for(lambda: self.conn is not None or not self.running)
             return self.conn
 
-    def set_arm_state(self, heading: float, radius: float, height: float, pitch: float):
+    def set_arm_state(self, state: RobotState):
         conn = self._wait_for_connection()  # make sure cannot be used if connection not active
         if not conn:
             return
 
-        payload = struct.pack("<4d", heading, radius, height, pitch)  # TODO: pump + solenoid for inference time
+        payload = struct.pack(
+            "<4d??", state.heading, state.radius, state.height, state.ee_pitch, state.pump, state.solenoid
+        )
         with self.conn_condition:
             if self.conn is not conn:
                 return

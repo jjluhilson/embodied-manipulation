@@ -4,8 +4,6 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
-import numpy as np
-
 L1 = 0.1205
 L2 = 0.14
 L3 = 0.124
@@ -31,14 +29,8 @@ class RobotState:
         if not isinstance(delta, RobotStateDelta):
             return NotImplemented
 
-        delta_heading_arc_length = delta.heading
-        delta_heading_rad = delta_heading_arc_length / self.radius
-        delta_heading_rad_clamped = np.clip(
-            delta_heading_rad, -self.MAX_HEADING_STEP_RAD, self.MAX_HEADING_STEP_RAD
-        )  # TODO: Make sure the clamped heading is the recorded one
-
         return RobotState(
-            heading=self.heading + delta_heading_rad_clamped,
+            heading=self.heading + delta.heading,
             radius=self.radius + delta.radius,
             height=self.height + delta.height,
             ee_pitch=self.ee_pitch + delta.ee_pitch,
@@ -74,7 +66,7 @@ class RobotState:
 
 @dataclass
 class RobotStateDelta:
-    heading: float = 0.0  # delta in arc-length in m
+    heading: float = 0.0  # delta in rad - ROS uses arc length in m, requires conversion
     radius: float = 0.0  # delta in m
     height: float = 0.0  # delta in m
     ee_pitch: bool = 0.0  # delta in rad

@@ -2,7 +2,7 @@
 
 import threading
 
-import kinematics.kinematics as kinematics
+import numpy as np
 import rospy
 from kinematics.kinematics import CartesianTarget, RobotState, RobotStateDelta
 from kinematics.robot_state_tracker import RobotStateTracker
@@ -50,9 +50,8 @@ class ActionCalculator:
 
         self.robot_state_tracker = RobotStateTracker()
 
-        self.theta0, self.theta1, self.theta2, self.theta3 = kinematics.inverse_kinematics(
-            self.robot_state_tracker.robot_state
-        )  # set appropriate default joint angles
+        # set appropriate default joint angles
+        self.theta0, self.theta1, self.theta2, self.theta3 = self.robot_state_tracker.joint_angles
 
         self.lock = threading.Condition()
 
@@ -69,7 +68,7 @@ class ActionCalculator:
                 if not notified:
                     continue
 
-            theta0, theta1, theta2, theta3 = kinematics.inverse_kinematics(self.robot_state_tracker.robot_state)
+            theta0, theta1, theta2, theta3 = self.robot_state_tracker.joint_angles
 
             with self.lock:
                 self.theta0 = theta0
@@ -87,9 +86,15 @@ class ActionCalculator:
             self.lock.notify()
 
     def robot_state_delta_callback(self, msg: RobotStateDeltaMsg):
-        # apply x and y relative to EE yaw, and z in world frame
+        # convert delta_heading in arc length m to radians
+        delta_heading_arc_length = msg.delta_heading
+        delta_heading_rad = delta_heading_arc_length / self.robot_state_tracker.robot_state.radius
+        delta_heading_rad_clamped = np.clip(
+            delta_heading_rad, -RobotState.MAX_HEADING_STEP_RAD, RobotState.MAX_HEADING_STEP_RAD
+        )
+
         delta = RobotStateDelta(
-            heading=msg.delta_heading,
+            heading=delta_heading_rad_clamped,
             radius=msg.delta_radius,
             height=msg.delta_height,
             ee_pitch=msg.delta_pitch,

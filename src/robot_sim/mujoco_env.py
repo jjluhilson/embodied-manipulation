@@ -1,10 +1,11 @@
 import time
 from typing import Tuple
 
+import kinematics.kinematics as kinematics
 import mujoco
 import numpy as np
 from joint_states_socket_server import JointStatesSocketServer
-from kinematics.kinematics import RobotState
+from kinematics.robot_state_tracker import RobotStateTracker
 
 
 class Cube:
@@ -46,6 +47,12 @@ class MujocoEnv:
         self.listen_to_ros = listen_to_ros
         if self.listen_to_ros:
             self.socket_server = JointStatesSocketServer(host="127.0.0.1", port=5000)
+            # self.latest_ctrl is only used to determine when to record or not. will only record if listening to ROS
+            self.latest_ctrl = np.zeros(self.socket_server.DOF)
+            self.start_recording = False
+        else:
+            # create independent robot state tracker for the sim when not depending on the ROS side tracker
+            self.robot_state_tracker = RobotStateTracker()
 
         self.control_dt = 1.0 / self.CONTROL_HZ
         self.render_dt = 1.0 / self.RENDER_HZ
@@ -64,23 +71,30 @@ class MujocoEnv:
 
         self.attached = False
 
-        self.latest_ctrl = np.zeros(self.socket_server.DOF if self.listen_to_ros else self.DEFAULT_DOF)
-        self.commanded_robot_state = RobotState()  # state as commanded via the action calculator. NOT the same as the recorded state by reading joints state in MuJoCo
-        self.start_recording = False
+        self.commanded_robot_state = kinematics.RobotState()  # state as commanded via the action calculator. NOT the same as the recorded state by reading joints state in MuJoCo
 
     def step_env(self):
         # apply latest robot joint angles
         if self.listen_to_ros:
-            # ensure ctrl and state stay in sync
+            # ensure ctrl and state stay in sync when being read from socket
             with self.socket_server.lock:
-                self.data.ctrl = self.socket_server.latest_ctrl.copy()
-                self.commanded_robot_state = self.socket_server.latest_state
+                commanded_ctrl = self.socket_server.latest_ctrl.copy()
+                commanded_state = self.socket_server.latest_state
+        else:
+            # self.robot_state_tracker will be updated before step_env is called in playback/inference mode
+            commanded_ctrl = self.robot_state_tracker.joint_angles
+            commanded_state = self.robot_state_tracker.robot_state
+
+        self.data.ctrl = commanded_ctrl
+        self.commanded_robot_state = commanded_state  # NB: state != joint angles
+
         # starts recording AFTER first input
-        if not self.start_recording and np.any(self.data.ctrl != self.latest_ctrl):
-            print("Start recording")
+        if self.listen_to_ros and not self.start_recording and np.any(self.data.ctrl != self.latest_ctrl):
+            print("Start recording")  # TODO: only send if in recording mode
             self.start_recording = True
 
-        self.latest_ctrl = self.data.ctrl.copy()
+            # TODO: the only place this var updates. might be a better way to see if we should start recording
+            self.latest_ctrl = self.data.ctrl.copy()
 
         if self.commanded_robot_state.pump and not self.commanded_robot_state.solenoid and not self.attached:
             self.try_attach_cube()
@@ -102,9 +116,10 @@ class MujocoEnv:
 
         if self.listen_to_ros:
             self.latest_ctrl = self.socket_server.latest_ctrl.copy()
-        if self.start_recording:
-            self.start_recording = False
-            print("Stop recording")
+
+            if self.start_recording:
+                self.start_recording = False
+                print("Stop recording")
 
     def set_random_arm_state(self):
         rand_heading = np.random.uniform(-np.pi / 2, np.pi / 2)
@@ -112,17 +127,26 @@ class MujocoEnv:
         rand_height = np.random.uniform(0.15, 0.4)
         rand_pitch = np.random.uniform(-np.pi / 4, np.pi / 4)
 
-        self.set_arm_state(rand_heading, rand_radius, rand_height, rand_pitch)
+        state = kinematics.RobotState(
+            heading=rand_heading,
+            radius=rand_radius,
+            height=rand_height,
+            ee_pitch=rand_pitch,
+            pump=False,
+            solenoid=False,
+        )
+
+        self.set_arm_state(state)
 
         time.sleep(0.2)  # allow ros to catch up
 
         self.step_env()
 
-    def set_arm_state(self, heading, radius, height, pitch):
+    def set_arm_state(self, state: kinematics.RobotState):
         if self.listen_to_ros:
-            self.socket_server.set_arm_state(heading, radius, height, pitch)
+            self.socket_server.set_arm_state(state)
         else:
-            ...  # TODO: local latest_ctrl
+            self.robot_state_tracker.update_state(state=state)
 
     def randomise_cube_position(self):
         r = np.random.uniform(0.05, 0.25)

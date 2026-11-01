@@ -1,11 +1,12 @@
 import math
 import time
+from dataclasses import astuple
 
 import cv2
+import kinematics.kinematics as kinematics
 import mujoco
 import numpy as np
 from dataset_handler import Dataset
-from kinematics.kinematics import forward_kinematics
 from mujoco_env import MujocoEnv
 
 IMG_SIZE = 480
@@ -71,9 +72,9 @@ if __name__ == "__main__":
                 # if record and mujoco_env.start_recording:
                 if record and mujoco_env.start_recording:
                     joint_angles = mujoco_env.data.qpos[joint_qpos_indices]  # read joint angles
-                    heading, radius, height, pitch = forward_kinematics(
+                    heading, radius, height, pitch = kinematics.forward_kinematics(
                         joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
-                    )
+                    )  # measured not recorded values
 
                     # compute commanded robot state (action) delta since last frame was recorded
                     commanded_robot_state = mujoco_env.commanded_robot_state
@@ -95,7 +96,7 @@ if __name__ == "__main__":
                                     commanded_robot_state.solenoid,
                                 ]
                             ).astype(np.float32),
-                            "action": np.array(command_delta).astype(np.float32),
+                            "action": np.array(astuple(command_delta)).astype(np.float32),
                             "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
                             "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
                             "task": "Move the cube to the green plate",

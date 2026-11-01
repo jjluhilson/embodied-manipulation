@@ -9,6 +9,10 @@ class RobotStateTracker:
     def __init__(self):
         self.robot_state = RobotState()
 
+    @property
+    def joint_angles(self):
+        return kinematics.inverse_kinematics(self.robot_state)
+
     def update_state(
         self,
         *,
