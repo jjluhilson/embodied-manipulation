@@ -65,7 +65,7 @@ class MujocoEnv:
         self.attached = False
 
         self.latest_ctrl = np.zeros(self.socket_server.DOF if self.listen_to_ros else self.DEFAULT_DOF)
-        self.robot_state = RobotState()
+        self.commanded_robot_state = RobotState()  # state as commanded via the action calculator. NOT the same as the recorded state by reading joints state in MuJoCo
         self.start_recording = False
 
     def step_env(self):
@@ -74,7 +74,7 @@ class MujocoEnv:
             # ensure ctrl and state stay in sync
             with self.socket_server.lock:
                 self.data.ctrl = self.socket_server.latest_ctrl.copy()
-                self.robot_state = self.socket_server.latest_state
+                self.commanded_robot_state = self.socket_server.latest_state
         # starts recording AFTER first input
         if not self.start_recording and np.any(self.data.ctrl != self.latest_ctrl):
             print("Start recording")
@@ -82,9 +82,9 @@ class MujocoEnv:
 
         self.latest_ctrl = self.data.ctrl.copy()
 
-        if self.robot_state.pump and not self.robot_state.solenoid and not self.attached:
+        if self.commanded_robot_state.pump and not self.commanded_robot_state.solenoid and not self.attached:
             self.try_attach_cube()
-        if self.robot_state.solenoid and self.attached:
+        if self.commanded_robot_state.solenoid and self.attached:
             self.release_cube()
 
         # step physics sim

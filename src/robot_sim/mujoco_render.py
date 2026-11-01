@@ -44,7 +44,7 @@ if __name__ == "__main__":
 
     mujoco_env.reset_scene()
 
-    previous_robot_state = mujoco_env.robot_state
+    previous_commanded_robot_state = mujoco_env.commanded_robot_state
 
     try:
         while True:
@@ -70,15 +70,15 @@ if __name__ == "__main__":
 
                 # if record and mujoco_env.start_recording:
                 if record and mujoco_env.start_recording:
-                    joint_angles = mujoco_env.data.qpos[joint_qpos_indices]
+                    joint_angles = mujoco_env.data.qpos[joint_qpos_indices]  # read joint angles
                     heading, radius, height, pitch = forward_kinematics(
                         joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
                     )
 
                     # compute commanded robot state (action) delta since last frame was recorded
-                    robot_state = mujoco_env.robot_state
-                    delta = robot_state - previous_robot_state
-                    previous_robot_state = robot_state
+                    commanded_robot_state = mujoco_env.commanded_robot_state
+                    command_delta = commanded_robot_state - previous_commanded_robot_state
+                    previous_commanded_robot_state = commanded_robot_state
 
                     # record dataset frame
                     dataset.add_frame(
@@ -86,11 +86,16 @@ if __name__ == "__main__":
                             "observation.workspace_image": workspace_frame,
                             "observation.end_effector_image": ee_camera_frame,
                             "observation.state": np.array(
-                                [heading, radius, height, pitch, mujoco_env.pump, mujoco_env.solenoid]
+                                [
+                                    heading,
+                                    radius,
+                                    height,
+                                    pitch,
+                                    commanded_robot_state.pump,
+                                    commanded_robot_state.solenoid,
+                                ]
                             ).astype(np.float32),
-                            "action": np.concatenate(  # TODO: use action deltas here
-                                (mujoco_env.data.ctrl, [mujoco_env.pump, mujoco_env.solenoid])
-                            ).astype(np.float32),
+                            "action": np.array(command_delta).astype(np.float32),
                             "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
                             "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
                             "task": "Move the cube to the green plate",
