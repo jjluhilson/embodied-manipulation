@@ -45,7 +45,10 @@ if __name__ == "__main__":
 
     mujoco_env.reset_scene()
 
-    previous_commanded_robot_state = mujoco_env.commanded_robot_state
+    # tuple containing frame dict + previous commanded state to calculate action
+    pending_data = None
+
+    # previous_commanded_robot_state = mujoco_env.commanded_robot_state
 
     try:
         while True:
@@ -76,13 +79,16 @@ if __name__ == "__main__":
                         joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
                     )  # measured not recorded values
 
-                    # compute commanded robot state (action) delta since last frame was recorded
                     commanded_robot_state = mujoco_env.commanded_robot_state
-                    command_delta = commanded_robot_state - previous_commanded_robot_state
-                    previous_commanded_robot_state = commanded_robot_state
 
-                    # record dataset frame
-                    dataset.add_frame(
+                    if pending_data is not None:
+                        prev_frame, prev_commanded_state = pending_data
+                        action_delta = commanded_robot_state - prev_commanded_state
+                        prev_frame["action"] = np.array(astuple(action_delta)).astype(np.float32)
+                        dataset.add_frame(prev_frame)
+
+                    # record dataset frame - done one frame later so we know what action was applied following these observations
+                    pending_data = (
                         {
                             "observation.workspace_image": workspace_frame,
                             "observation.end_effector_image": ee_camera_frame,
@@ -96,11 +102,11 @@ if __name__ == "__main__":
                                     commanded_robot_state.solenoid,
                                 ]
                             ).astype(np.float32),
-                            "action": np.array(astuple(command_delta)).astype(np.float32),
                             "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
                             "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
                             "task": "Move the cube to the green plate",
                         },
+                        commanded_robot_state,
                     )
 
                 if mujoco_env.cube_rested_on_plate:  # TODO: stops too fast, give it a few frames
