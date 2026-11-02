@@ -138,15 +138,15 @@ class MujocoEnv:
 
         self.set_arm_state(state)
 
-        time.sleep(0.2)  # allow ros to catch up
-
-        self.step_env()
-
     def set_arm_state(self, state: kinematics.RobotState):
         if self.listen_to_ros:
             self.socket_server.set_arm_state(state)
+            time.sleep(0.2)  # allow ros to catch up
         else:
             self.robot_state_tracker.update_state(state=state)
+
+        for _ in range(0, 10):  # let sim catch up to large jumps when setting arm state
+            self.step_env()
 
     def randomise_cube_position(self):
         r = np.random.uniform(0.05, 0.25)
