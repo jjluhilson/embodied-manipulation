@@ -4,7 +4,7 @@ import threading
 
 import rospy
 
-from robot_controller.msg import EndEffectorCommandMsg, RobotStateMsg, SimCommand
+from robot_controller.msg import EndEffectorCommandMsg, RobotCommand, RobotStateMsg
 
 
 class JointStateSocketClient:
@@ -15,14 +15,14 @@ class JointStateSocketClient:
         self.port = port
         self.socket = None
 
-        self.latest_sim_command = None
+        self.latest_robot_command = None
 
         self.lock = threading.Lock()
 
         # Connect to the MuJoCo socket server with retry logic
         self.connect_socket()
 
-        self.sub = rospy.Subscriber("/sim_command", SimCommand, self.robot_state_callback, queue_size=10)
+        self.sub = rospy.Subscriber("/robot_command", RobotCommand, self.robot_command_callback, queue_size=10)
 
         self.pub = rospy.Publisher("/set_robot_state", RobotStateMsg, queue_size=10)
 
@@ -47,14 +47,14 @@ class JointStateSocketClient:
 
         while not rospy.is_shutdown():
             with self.lock:
-                latest_sim_command = self.latest_sim_command
-                if not latest_sim_command:
+                latest_robot_command = self.latest_robot_command
+                if not latest_robot_command:
                     continue
 
-            latest_joint_angles = latest_sim_command.joint_states.position
+            latest_joint_angles = latest_robot_command.joint_states.position
 
             # commanded robot state. corresponds directly to latest_joint_angles for sim but not for real
-            latest_robot_state = latest_sim_command.robot_state
+            latest_robot_state = latest_robot_command.robot_state
 
             heading = latest_robot_state.heading
             radius = latest_robot_state.radius
@@ -85,9 +85,9 @@ class JointStateSocketClient:
 
             rate.sleep()
 
-    def robot_state_callback(self, msg):
+    def robot_command_callback(self, msg):
         with self.lock:
-            self.latest_sim_command = msg
+            self.latest_robot_command = msg
 
     def _recv_exact(self, conn: socket, size: int):
         buf = bytearray()
