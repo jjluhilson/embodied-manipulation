@@ -93,8 +93,7 @@ class MujocoEnv:
             print("Start recording")  # TODO: only send if in recording mode
             self.start_recording = True
 
-            # TODO: the only place this var updates. might be a better way to see if we should start recording
-            self.latest_ctrl = self.data.ctrl.copy()
+        self.latest_ctrl = self.data.ctrl.copy()
 
         if self.commanded_robot_state.pump and not self.commanded_robot_state.solenoid and not self.attached:
             self.try_attach_cube()

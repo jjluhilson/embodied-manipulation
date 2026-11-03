@@ -55,26 +55,7 @@ class ActionCalculator:
 
         self.lock = threading.Condition()
 
-        # Start input thread
-        threading.Thread(target=self.control_loop, daemon=True).start()
-
         threading.Thread(target=self.publish_loop, daemon=True).start()
-
-    def control_loop(self):
-        while not rospy.is_shutdown():
-            with self.lock:
-                notified = self.lock.wait(timeout=0.5)  # frees up CPU resource from busy-wait loop
-
-                if not notified:
-                    continue
-
-            theta0, theta1, theta2, theta3 = self.robot_state_tracker.joint_angles
-
-            with self.lock:
-                self.theta0 = theta0
-                self.theta1 = theta1
-                self.theta2 = theta2
-                self.theta3 = theta3
 
     def cartesian_goal_callback(self, msg: CartesianGoalMsg):
         goal = CartesianTarget(
@@ -125,8 +106,8 @@ class ActionCalculator:
 
         while not rospy.is_shutdown():
             with self.lock:
-                joint_states = [self.theta0, self.theta1, self.theta2, self.theta3]
                 robot_state = self.robot_state_tracker.robot_state
+                joint_states = list(self.robot_state_tracker.joint_angles)
 
             sim_command = SimCommand()
             sim_command.header.stamp = rospy.Time.now()
