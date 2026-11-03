@@ -51,5 +51,5 @@ build_laptop:
 	docker buildx build -t laptop_image -f ./docker/Dockerfile.laptop .
 
 kill_laptop:
-	docker kill laptop_container
+	-docker kill laptop_container
 	docker rm laptop_container
