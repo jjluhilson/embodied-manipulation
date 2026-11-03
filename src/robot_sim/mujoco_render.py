@@ -20,6 +20,12 @@ L42 = 0.02525
 L4 = math.sqrt(L41**2 + L42**2)
 
 
+def label(img: np.ndarray, text: str) -> np.ndarray:
+    cv2.putText(img, text, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
+    cv2.putText(img, text, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
+    return img
+
+
 if __name__ == "__main__":
     mujoco_env = MujocoEnv()
 
@@ -49,8 +55,6 @@ if __name__ == "__main__":
     if record:
         pending_data = None
 
-    # previous_commanded_robot_state = mujoco_env.commanded_robot_state
-
     try:
         while True:
             step_start = time.perf_counter()
@@ -62,12 +66,12 @@ if __name__ == "__main__":
                 # Render from the "workspace" camera and show it with OpenCV
                 renderer.update_scene(mujoco_env.data, camera="workspace")
                 workspace_frame = renderer.render()  # RGB
-                workspace_frame_bgr = cv2.cvtColor(workspace_frame, cv2.COLOR_RGB2BGR)
+                workspace_frame_bgr = label(cv2.cvtColor(workspace_frame, cv2.COLOR_RGB2BGR), "ws view")
 
                 # Render from the end effector camera and show it with OpenCV
                 renderer.update_scene(mujoco_env.data, camera="ee_camera")
                 ee_camera_frame = renderer.render()  # RGB
-                ee_camera_frame_bgr = cv2.cvtColor(ee_camera_frame, cv2.COLOR_RGB2BGR)
+                ee_camera_frame_bgr = label(cv2.cvtColor(ee_camera_frame, cv2.COLOR_RGB2BGR), "ee view")
 
                 combined_frame = cv2.hconcat([workspace_frame_bgr, ee_camera_frame_bgr])
 
@@ -109,7 +113,7 @@ if __name__ == "__main__":
                         commanded_robot_state,
                     )
 
-                if mujoco_env.cube_rested_on_plate:  # TODO: stops too fast, give it a few frames
+                if mujoco_env.cube_rested_on_plate:
                     if record:
                         dataset.save_episode()
                     mujoco_env.reset_scene()
@@ -132,8 +136,6 @@ if __name__ == "__main__":
                 elapsed = current_time - last_time
                 frequency = 10 / elapsed
 
-                # drift = time.perf_counter() - target_time
-                # print(f"Loop frequency: {frequency:.2f} Hz | drift: {drift * 1000:+.1f}ms")
                 last_time = current_time
 
             iteration_count += 1
