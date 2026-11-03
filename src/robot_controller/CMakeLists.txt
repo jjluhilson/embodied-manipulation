@@ -17,7 +17,7 @@ add_message_files(
   RobotStateMsg.msg
   CartesianGoalMsg.msg
   RobotStateDeltaMsg.msg
-  SimCommand.msg
+  RobotCommand.msg
 )
 
 generate_messages(

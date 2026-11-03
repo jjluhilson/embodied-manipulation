@@ -11,18 +11,18 @@ from sensor_msgs.msg import JointState
 from robot_controller.msg import (
     CartesianGoalMsg,
     EndEffectorCommandMsg,
+    RobotCommand,
     RobotStateDeltaMsg,
     RobotStateMsg,
-    SimCommand,
 )
 
 
 class ActionCalculator:
     def __init__(self):
         # Publishers
-        self.sim_command_pub = rospy.Publisher(
-            "/sim_command",
-            SimCommand,
+        self.robot_command_pub = rospy.Publisher(
+            "/robot_command",
+            RobotCommand,
             queue_size=10,
         )
 
@@ -109,14 +109,14 @@ class ActionCalculator:
                 robot_state = self.robot_state_tracker.robot_state
                 joint_states = list(self.robot_state_tracker.joint_angles)
 
-            sim_command = SimCommand()
-            sim_command.header.stamp = rospy.Time.now()
+            robot_command = RobotCommand()
+            robot_command.header.stamp = rospy.Time.now()
 
             joint_msg = JointState()
             joint_msg.name = self.joint_names
             joint_msg.position = joint_states
 
-            sim_command.joint_states = joint_msg
+            robot_command.joint_states = joint_msg
 
             state_msg = RobotStateMsg()
             state_msg.heading = robot_state.heading
@@ -129,9 +129,9 @@ class ActionCalculator:
             ee_command_msg.solenoid = robot_state.solenoid
 
             state_msg.ee_command = ee_command_msg
-            sim_command.robot_state = state_msg
+            robot_command.robot_state = state_msg
 
-            self.sim_command_pub.publish(sim_command)
+            self.robot_command_pub.publish(robot_command)
             rate.sleep()
 
 
