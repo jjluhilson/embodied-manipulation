@@ -46,7 +46,8 @@ if __name__ == "__main__":
     mujoco_env.reset_scene()
 
     # tuple containing frame dict + previous commanded state to calculate action
-    pending_data = None
+    if record:
+        pending_data = None
 
     # previous_commanded_robot_state = mujoco_env.commanded_robot_state
 
@@ -72,7 +73,6 @@ if __name__ == "__main__":
 
                 cv2.imshow("Dual camera view", combined_frame)
 
-                # if record and mujoco_env.start_recording:
                 if record and mujoco_env.start_recording:
                     joint_angles = mujoco_env.data.qpos[joint_qpos_indices]  # read joint angles
                     heading, radius, height, pitch = kinematics.forward_kinematics(
@@ -115,6 +115,7 @@ if __name__ == "__main__":
                     mujoco_env.reset_scene()
                     if record:
                         dataset.clear_episode_buffer()
+                        pending_data = None
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
