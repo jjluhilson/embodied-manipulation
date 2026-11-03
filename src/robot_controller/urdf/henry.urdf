@@ -110,6 +110,28 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
+        <mesh filename="package://robot_controller/meshes/End Effector Mount.STL"/>
+      </geometry>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://robot_controller/meshes/End Effector Mount.STL"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="ee_mount_to_ee_joint" type="fixed">
+    <parent link="end_effector_mount_link"/>
+    <child link="end_effector_link"/>
+    <origin xyz="0.02733 0 0" rpy="0 0 1.571"/>
+  </joint>
+  
+  <link name="end_effector_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
         <mesh filename="package://robot_controller/meshes/End Effector.STL"/>
       </geometry>
     </visual>
@@ -122,19 +144,33 @@
     </collision>
   </link>
 
-  <joint name="mount_to_mid_hex_joint" type="fixed">
+  <joint name="ee_to_ee_tcp_joint" type="fixed">
+    <parent link="end_effector_link"/>
+    <child link="ee_tcp"/>
+    <origin xyz="0.02525 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="ee_tcp"/>
+
+  <joint name="ee_mount_to_camera_joint" type="fixed">
     <parent link="end_effector_mount_link"/>
-    <child link="mid_hex_link"/>
-    <origin xyz="0.02733 0 0" rpy="0 0 1.571"/>
+    <child link="camera_link"/>
+    <origin xyz="0.05 0 0" rpy="-1.570796327 0 0.2617993878"/>
   </joint>
 
-  <link name="mid_hex_link"/>
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://robot_controller/meshes/Arducam IMX219 Autofocus v3.STL"/>
+      </geometry>
+    </visual>
 
-  <joint name="mid_hex_to_ee_joint" type="fixed">
-    <parent link="mid_hex_link"/>
-    <child link="ee_link"/>
-    <origin xyz="0.0195 0 0" rpy="0 0 0"/>
-  </joint>
-
-  <link name="ee_link"/>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://robot_controller/meshes/Arducam IMX219 Autofocus v3.STL"/>
+      </geometry>
+    </collision>
+  </link>
 </robot>

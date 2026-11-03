@@ -7,9 +7,8 @@ import time
 import numpy as np
 import pigpio
 import rospy
-from sensor_msgs.msg import JointState
 
-from robot_controller.msg import EndEffectorCommands
+from robot_controller.msg import RobotCommand
 
 
 class ActionExecutor:
@@ -19,15 +18,9 @@ class ActionExecutor:
 
     def __init__(self):
         self.sub = rospy.Subscriber(
-            "/joint_states",
-            JointState,
-            self.joint_states_callback,
-            queue_size=10,
-        )
-        self.sub = rospy.Subscriber(
-            "/end_effector_commands",
-            EndEffectorCommands,
-            self.ee_commands_callback,
+            "/robot_command",
+            RobotCommand,
+            self.robot_command_callback,
             queue_size=10,
         )
 
@@ -45,23 +38,17 @@ class ActionExecutor:
         self.pump_on = False
         self.solenoid_on = False
 
-    def joint_states_callback(self, msg: JointState):
-        joint_dict = dict(zip(msg.name, msg.position))
+    def robot_command_callback(self, msg: RobotCommand):
+        joint_angles = msg.joint_states.position
+        if len(joint_angles) != 4:
+            return
+
+        ee_command = msg.robot_state.ee_command
 
         with self.lock:
-            if "joint1" in joint_dict:
-                self.angle1 = joint_dict["joint1"]
-            if "joint2" in joint_dict:
-                self.angle2 = joint_dict["joint2"]
-            if "joint3" in joint_dict:
-                self.angle3 = joint_dict["joint3"]
-            if "joint4" in joint_dict:
-                self.angle4 = joint_dict["joint4"]
-
-    def ee_commands_callback(self, msg: EndEffectorCommands):
-        with self.lock:
-            self.pump_on = msg.pump
-            self.solenoid_on = msg.solenoid
+            self.angle1, self.angle2, self.angle3, self.angle4 = joint_angles
+            self.pump_on = ee_command.pump
+            self.solenoid_on = ee_command.solenoid
 
     def control_loop(self):
         control_freq = 50

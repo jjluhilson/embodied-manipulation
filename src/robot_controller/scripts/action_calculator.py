@@ -1,177 +1,137 @@
 #!/usr/bin/env python3
 
-import math
 import threading
-from collections import deque
 
+import numpy as np
 import rospy
+from kinematics.kinematics import CartesianTarget, RobotState, RobotStateDelta
+from kinematics.robot_state_tracker import RobotStateTracker
 from sensor_msgs.msg import JointState
 
-from robot_controller.msg import EndEffectorCommands, PadData
+from robot_controller.msg import (
+    CartesianGoalMsg,
+    EndEffectorCommandMsg,
+    RobotCommand,
+    RobotStateDeltaMsg,
+    RobotStateMsg,
+)
 
 
 class ActionCalculator:
-    L1 = 0.1205
-    L2 = 0.14
-    L3 = 0.124
-    L41 = 0.02733
-    L42 = 0.0195
-    L4 = math.sqrt(math.pow(L41, 2) + math.pow(L42, 2))
-
-    QUEUE_LENGTH = 3
-
     def __init__(self):
         # Publishers
-        self.joint_pub = rospy.Publisher(
-            "/joint_states",
-            JointState,
-            queue_size=10,
-        )
-        self.ee_pub = rospy.Publisher(
-            "/end_effector_commands",
-            EndEffectorCommands,
+        self.robot_command_pub = rospy.Publisher(
+            "/robot_command",
+            RobotCommand,
             queue_size=10,
         )
 
         # Subscriber
-        self.pad_sub = rospy.Subscriber(
-            "/pad_data",
-            PadData,
-            self.pad_callback,
+        self.cartesian_goal_sub = rospy.Subscriber(
+            "/cartesian_goal",
+            CartesianGoalMsg,
+            self.cartesian_goal_callback,
+            queue_size=10,
+        )
+        self.ee_delta_sub = rospy.Subscriber(
+            "/robot_state_delta",
+            RobotStateDeltaMsg,
+            self.robot_state_delta_callback,
+            queue_size=10,
+        )
+        self.set_robot_state_sub = rospy.Subscriber(
+            "/set_robot_state",
+            RobotStateMsg,
+            self.set_robot_state_callback,
             queue_size=10,
         )
 
         self.joint_names = ["joint1", "joint2", "joint3", "joint4"]
 
-        self.theta0 = 0.0
-        self.theta1 = 0.0
-        self.theta2 = 0.0
-        self.theta3 = 0.0
+        self.robot_state_tracker = RobotStateTracker()
 
-        self.pump_on = False
-        self.solenoid_on = False
+        # set appropriate default joint angles
+        self.theta0, self.theta1, self.theta2, self.theta3 = self.robot_state_tracker.joint_angles
 
-        self.button_0_buffer = deque(maxlen=self.QUEUE_LENGTH)
-        self.button_1_buffer = deque(maxlen=self.QUEUE_LENGTH)
-        self.button_0_buffer.append(False)
-        self.button_1_buffer.append(False)
-        self.previous_button_0 = False
-
-        self.x = 0.18
-        self.y = 0.0
-        self.z = 0.08
-        self.ee_orientation = 0
-
-        self.prev_x = self.x
-        self.prev_y = self.y
-        self.prev_z = self.z
-
-        self.lock = threading.Lock()
-
-        # Start input thread
-        threading.Thread(target=self.input_loop, daemon=True).start()
+        self.lock = threading.Condition()
 
         threading.Thread(target=self.publish_loop, daemon=True).start()
 
-    def input_loop(self):
-        while not rospy.is_shutdown():
-            with self.lock:
-                length_star = math.sqrt(math.pow(self.x, 2) + math.pow(self.y, 2))
-                height_star = self.z - self.L1
-                x_star = self.x
-                y_star = self.y
-
-            height = height_star + self.L42 * math.cos(self.ee_orientation) + self.L41 * math.sin(self.ee_orientation)
-            length = length_star + self.L42 * math.sin(self.ee_orientation) - self.L41 * math.cos(self.ee_orientation)
-
-            cos_theta2 = -(math.pow(length, 2) + math.pow(height, 2) - math.pow(self.L2, 2) - math.pow(self.L3, 2)) / (
-                2 * self.L2 * self.L3
-            )
-
-            if abs(cos_theta2) > 1:
-                rospy.logwarn("target position outside workspace")
-                with self.lock:
-                    self.x = self.prev_x
-                    self.y = self.prev_y
-                    self.z = self.prev_z
-                continue
-            else:
-                self.prev_x = x_star
-                self.prev_y = y_star
-                self.prev_z = height_star + self.L1
-
-            sin_theta2 = math.sqrt(1 - math.pow(cos_theta2, 2))  # positive here is elbow up, negative is elbow down
-            theta2 = math.atan2(sin_theta2, cos_theta2) - math.pi
-
-            beta = math.atan2(-height, length)
-
-            alpha = math.atan2(self.L3 * sin_theta2, self.L2 + self.L3 * -cos_theta2)
-
-            theta1 = -math.pi / 2 + alpha - beta
-
-            theta3 = -self.ee_orientation - (theta1 + theta2 + math.pi / 2)
-
-            theta0 = math.atan2(y_star, x_star)
-
-            with self.lock:
-                self.theta0 = theta0
-                self.theta1 = theta1
-                self.theta2 = theta2
-                self.theta3 = theta3
-
-    def pad_callback(self, msg: PadData):
-        x = msg.x / 20480 - 0.8  # -0.8 -> 0.8
-        y = 1 - msg.y / 32768  # 1 -> 0
-
-        self.button_0_buffer.append(msg.buttons[0])
-        self.button_1_buffer.append(msg.buttons[1])
+    def cartesian_goal_callback(self, msg: CartesianGoalMsg):
+        goal = CartesianTarget(
+            x=msg.ee_x, y=msg.ee_y, z=msg.ee_z, ee_pitch=msg.ee_pitch, pump=msg.pump, solenoid=msg.solenoid
+        )
 
         with self.lock:
-            # map to cartesian space
-            self.x = y * 0.2 + 0.1
-            self.y = -x * 0.2
+            self.robot_state_tracker.update_state(goal=goal)
+            self.lock.notify()
 
-            if msg.bottom_pressed:
-                self.z -= 0.001
-            elif msg.top_pressed:
-                self.z += 0.001
+    def robot_state_delta_callback(self, msg: RobotStateDeltaMsg):
+        # convert delta_heading in arc length m to radians
+        delta_heading_arc_length = msg.delta_heading
+        delta_heading_rad = delta_heading_arc_length / self.robot_state_tracker.robot_state.radius
+        delta_heading_rad_clamped = np.clip(
+            delta_heading_rad, -RobotState.MAX_HEADING_STEP_RAD, RobotState.MAX_HEADING_STEP_RAD
+        )
 
-            button_0 = all(self.button_0_buffer)
+        delta = RobotStateDelta(
+            heading=delta_heading_rad_clamped,
+            radius=msg.delta_radius,
+            height=msg.delta_height,
+            ee_pitch=msg.delta_pitch,
+            pump=msg.ee_command.pump,
+            solenoid=msg.ee_command.solenoid,
+        )
 
-            if button_0 and not self.previous_button_0:
-                self.pump_on = not self.pump_on
+        with self.lock:
+            self.robot_state_tracker.update_state(state_delta=delta)
+            self.lock.notify()
 
-            self.previous_button_0 = button_0
+    def set_robot_state_callback(self, msg):
+        state = RobotState(
+            heading=msg.heading,
+            radius=msg.radius,
+            height=msg.height,
+            ee_pitch=msg.pitch,
+            pump=msg.ee_command.pump,
+            solenoid=msg.ee_command.solenoid,
+        )
 
-            if all(self.button_1_buffer):
-                self.solenoid_on = True
-            elif not any(self.button_1_buffer):
-                self.solenoid_on = False
-
-            if msg.buttons[2]:
-                self.ee_orientation -= 0.005
-            elif msg.buttons[3]:
-                self.ee_orientation += 0.005
+        with self.lock:
+            self.robot_state_tracker.update_state(state=state)
+            self.lock.notify()
 
     def publish_loop(self):
         rate = rospy.Rate(50)  # 50 Hz continuous publishing
 
         while not rospy.is_shutdown():
-            joint_msg = JointState()
-            joint_msg.header.stamp = rospy.Time.now()
-            joint_msg.name = self.joint_names
-
             with self.lock:
-                joint_msg.position = [self.theta0, self.theta1, self.theta2, self.theta3]
+                robot_state = self.robot_state_tracker.robot_state
+                joint_states = list(self.robot_state_tracker.joint_angles)
 
-            self.joint_pub.publish(joint_msg)
+            robot_command = RobotCommand()
+            robot_command.header.stamp = rospy.Time.now()
 
-            ee_msg = EndEffectorCommands()
-            ee_msg.header.stamp = rospy.Time.now()
-            ee_msg.pump = self.pump_on
-            ee_msg.solenoid = self.solenoid_on
+            joint_msg = JointState()
+            joint_msg.name = self.joint_names
+            joint_msg.position = joint_states
 
-            self.ee_pub.publish(ee_msg)
+            robot_command.joint_states = joint_msg
+
+            state_msg = RobotStateMsg()
+            state_msg.heading = robot_state.heading
+            state_msg.radius = robot_state.radius
+            state_msg.height = robot_state.height
+            state_msg.pitch = robot_state.ee_pitch
+
+            ee_command_msg = EndEffectorCommandMsg()
+            ee_command_msg.pump = robot_state.pump
+            ee_command_msg.solenoid = robot_state.solenoid
+
+            state_msg.ee_command = ee_command_msg
+            robot_command.robot_state = state_msg
+
+            self.robot_command_pub.publish(robot_command)
             rate.sleep()
 
 

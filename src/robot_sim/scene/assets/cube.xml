@@ -1,0 +1,10 @@
+<mujoco>
+    <worldbody>
+        <body name="cube" pos="0.2 0 0.1">
+        <freejoint/> 
+        
+        <!-- size for a box is half-extents (x, y, z) from the center -->
+        <geom name="cube_geom" type="box" size="0.015 0.015 0.015" mass="0.1" rgba="0.8 0.2 0.2 1"/>
+        </body>
+    </worldbody>
+</mujoco>

@@ -31,13 +31,19 @@ start_laptop_if_not_started:
 _start_laptop:
 	docker run \
 	--detach \
+	--memory=4g \
+	--memory-swap=4g \
 	-e DISPLAY \
 	-e DISABLE_ROS1_EOL_WARNINGS= \
 	-v $(current_dir)/src/:/root/ros_ws/src/ \
- 	-e ROS_MASTER_URI=http://192.168.8.244:11311 \
+	-v $(current_dir)/ruff.toml:/root/ros_ws/ruff.toml \
 	-v /tmp/.X11-unix:/tmp/.X11-unix \
 	--network=host \
 	--name=laptop_container \
+	--gpus=all \
+	-e MUJOCO_GL=egl \
+	-e LD_LIBRARY_PATH=/usr/lib/wsl/lib \
+	-v /usr/lib/wsl:/usr/lib/wsl \
 	-t \
 	laptop_image
 
@@ -45,5 +51,5 @@ build_laptop:
 	docker buildx build -t laptop_image -f ./docker/Dockerfile.laptop .
 
 kill_laptop:
-	-docker kill laptop_container
+	docker kill laptop_container
 	docker rm laptop_container

@@ -12,8 +12,8 @@ class ForwardKinematics:
     L2 = 0.14
     L3 = 0.124
     L41 = 0.02733
-    L42 = 0.0195
-    L4 = math.sqrt(math.pow(L41, 2) + math.pow(L42, 2))
+    L42 = 0.02525
+    L4 = math.sqrt(L41**2 + L42**2)
 
     T_0 = np.eye(4)
 
