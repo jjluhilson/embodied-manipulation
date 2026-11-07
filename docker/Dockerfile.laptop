@@ -66,6 +66,7 @@ RUN apt-get update && apt-get install -y \
 # lerobot dependencies
 RUN /root/mujoco_venv/bin/pip install --no-cache-dir --upgrade pip \
     && /root/mujoco_venv/bin/pip install 'lerobot[core_scripts]' \
+    && /root/mujoco_venv/bin/pip install 'lerobot[training]' \
     && /root/mujoco_venv/bin/pip uninstall -y opencv-python opencv-python-headless \
     && /root/mujoco_venv/bin/pip install --no-cache-dir opencv-python
 
