@@ -45,7 +45,14 @@ if __name__ == "__main__":
 
     try:
         for ep_idx in range(ds.num_episodes):
+            total_frames = 0
+            zero_action_frames = 0
             for frame in ds.episode(ep_idx):
+                total_frames += 1
+                action = to_numpy(frame["action"])
+                if np.all(action == 0):
+                    zero_action_frames += 1
+
                 if frame["frame_index"] == 0:
                     start_time = time.perf_counter()
                     last_time = time.perf_counter()
@@ -96,7 +103,6 @@ if __name__ == "__main__":
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
 
-                action = to_numpy(frame["action"])
                 mujoco_env.robot_state_tracker.update_state(
                     state_delta=kinematics.RobotStateDelta(
                         heading=action[0],
@@ -109,5 +115,7 @@ if __name__ == "__main__":
                 )
 
                 mujoco_env.step_env()
+            else:
+                print(f"Episode {ep_idx}: {zero_action_frames}/{total_frames} frames have zero action")
     finally:
         cv2.destroyAllWindows()
