@@ -1,11 +1,14 @@
-"""Train LeRobot ACT on the demonstrations recorded by mujoco_render.py.
+"""Train LeRobot ACT on all demonstrations recorded by mujoco_render.py.
 
 Run in the LeRobot environment (e.g. /root/mujoco_venv/bin/python):
     python src/robot_sim/train_act.py --device cuda
     python src/robot_sim/train_act.py --steps 10 --batch-size 1 --device cpu
 
 Uses both recorded cameras and observation.state to predict chunks of the
-recorded six-component action deltas. Zero-action frames remain in training.
+recorded six-component actions. Before training, removes idle frames from each
+episode, retaining motion and gripper transitions in a separate LeRobot dataset.
+Episode boundaries are preserved. --episodes optionally selects source episodes.
+Pauses are compressed; retained actions are consecutive at the original FPS.
 LeRobot infers feature shapes and normalization statistics from the dataset,
 samples future actions at the dataset FPS, and masks padding at episode ends.
 Checkpoints include model weights, processors, config, and optimizer state.
@@ -31,6 +34,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset-root", type=Path, default=DEFAULT_DATASET_ROOT)
     parser.add_argument("--repo-id", default="jjluhilson/henry_pnp_repo", help="LeRobot dataset identifier")
+    parser.add_argument("--episodes", type=int, nargs="+", default=None, help="Source episode indices (default: all)")
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/train/act_henry"))
     parser.add_argument("--steps", type=positive_int, default=100_000, help="Number of optimizer updates")
     parser.add_argument("--batch-size", type=positive_int, default=8)
@@ -47,6 +51,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=1000)
     parser.add_argument("--log-freq", type=positive_int, default=100)
     parser.add_argument("--save-freq", type=positive_int, default=5_000)
+    parser.add_argument(
+        "--motion-epsilon",
+        type=float,
+        default=1e-4,
+        help="Discard idle frames when all four motion deltas are within this tolerance and gripper states do not change",
+    )
     args = parser.parse_args()
 
     n_action_steps = (
@@ -58,6 +68,8 @@ def main() -> None:
         parser.error("--lr must be positive and finite")
     if args.num_workers < 0:
         parser.error("--num-workers must be non-negative")
+    if not 0 <= args.motion_epsilon < float("inf"):
+        parser.error("--motion-epsilon must be non-negative and finite")
 
     dataset_root = args.dataset_root.expanduser().resolve()
     info_path = dataset_root / "meta/info.json"
@@ -67,6 +79,10 @@ def main() -> None:
         info = json.load(file)
     if info["total_frames"] == 0 or info["total_episodes"] == 0:
         parser.error("The dataset must contain at least one saved, non-empty episode")
+    if args.episodes is not None:
+        if any(index < 0 or index >= info["total_episodes"] for index in args.episodes):
+            parser.error(f"--episodes must contain indices between 0 and {info['total_episodes'] - 1}")
+        args.episodes = list(dict.fromkeys(args.episodes))
     required_features = {"observation.workspace_image", "observation.end_effector_image", "observation.state", "action"}
     missing_features = required_features - info["features"].keys()
     if missing_features:
@@ -87,8 +103,14 @@ def main() -> None:
     if device == "cuda" and not torch.cuda.is_available():
         parser.error("CUDA is unavailable in this Python environment; use --device cpu or a CUDA-enabled PyTorch")
 
+    from preprocess_demonstrations import preprocess_dataset
+
+    training_root = output_dir.parent / "datasets" / output_dir.name
+    training_repo_id = preprocess_dataset(
+        args.repo_id, dataset_root, training_root, episodes=args.episodes, motion_epsilon=args.motion_epsilon
+    )
     config = TrainPipelineConfig(
-        dataset=DatasetConfig(repo_id=args.repo_id, root=str(dataset_root)),
+        dataset=DatasetConfig(repo_id=training_repo_id, root=str(training_root)),
         env=None,  # No rollout evaluation: MujocoEnv is not a LeRobot evaluation environment
         policy=ACTConfig(
             device=device,
@@ -108,8 +130,7 @@ def main() -> None:
         save_checkpoint=True,
     )
     print(
-        f"Training ACT on {info['total_episodes']} episodes / {info['total_frames']} frames "
-        f"at {info['fps']} FPS, chunk size {args.chunk_size}, device {device}",
+        f"Training ACT on all preprocessed episodes at {info['fps']} FPS, chunk size {args.chunk_size}, device {device}",
         flush=True,
     )
     train(config)
