@@ -1,3 +1,4 @@
+import argparse
 import math
 import time
 from dataclasses import astuple
@@ -27,13 +28,24 @@ def label(img: np.ndarray, text: str) -> np.ndarray:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--record", action="store_true", help="Record demonstration episodes")
+    parser.add_argument(
+        "--pull-from-hub", action="store_true", help="Download the Hugging Face dataset before recording"
+    )
+    parser.add_argument("--push-to-hub", action="store_true", help="Upload saved episodes to Hugging Face on exit")
+    args = parser.parse_args()
+    if (args.pull_from_hub or args.push_to_hub) and not args.record:
+        parser.error("--pull-from-hub and --push-to-hub require --record")
+
     mujoco_env = MujocoEnv()
 
     renderer = mujoco.Renderer(mujoco_env.model, height=IMG_SIZE, width=IMG_SIZE)
 
-    record = input("Do you wish to record data? y/n: ").upper() == "Y"
+    record = args.record
     if record:
-        dataset = Dataset(fps=mujoco_env.RENDER_HZ, img_size=IMG_SIZE).dataset
+        dataset_handler = Dataset(fps=mujoco_env.RENDER_HZ, img_size=IMG_SIZE, pull_from_hub=args.pull_from_hub)
+        dataset = dataset_handler.dataset
 
     joint_qpos_indices = np.array([mujoco_env.model.joint(name).qposadr for name in JOINT_NAMES])
 
@@ -144,3 +156,5 @@ if __name__ == "__main__":
             dataset.clear_episode_buffer()
             dataset.finalize()
         cv2.destroyAllWindows()
+        if record and args.push_to_hub:
+            dataset_handler.push_to_hub(private=False)

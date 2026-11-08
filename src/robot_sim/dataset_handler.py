@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Tuple
 
 import numpy as np
+from huggingface_hub import snapshot_download
 from lerobot.datasets import LeRobotDataset
 
 
@@ -11,10 +12,13 @@ class Dataset:
     DATASET_DIR = "/root/ros_ws/src/robot_sim/demo_data/"
     ROBOT_NAME = "henry"
 
-    def __init__(self, fps: int = 25, img_size: int = 480):
+    def __init__(self, fps: int = 25, img_size: int = 480, pull_from_hub: bool = False):
         create_new = True  # whether to create new dataset or load existing
 
-        if os.path.exists(self.DATASET_DIR):
+        if pull_from_hub:
+            snapshot_download(repo_id=self.REPO_ID, repo_type="dataset", local_dir=self.DATASET_DIR)
+            create_new = False
+        elif os.path.exists(self.DATASET_DIR):
             print(f"Directory {self.DATASET_DIR} already exists.")
             ans = input("Do you want to delete it? (y/n) ")
             if ans == "y":
@@ -67,6 +71,10 @@ class Dataset:
         else:
             self.dataset = LeRobotDataset.resume(self.REPO_ID, self.DATASET_DIR)
 
+    def push_to_hub(self, private: bool = True):
+        self.dataset.finalize()
+        self.dataset.push_to_hub(private=private)
+
 
 @dataclass
 class Frame:
@@ -85,7 +93,9 @@ class DatasetSampler:
     REPO_ID = "jjluhilson/henry_pnp_repo"
     DATASET_DIR = "/root/ros_ws/src/robot_sim/demo_data/"
 
-    def __init__(self):
+    def __init__(self, pull_from_hub: bool = False):
+        if pull_from_hub:
+            snapshot_download(repo_id=self.REPO_ID, repo_type="dataset", local_dir=self.DATASET_DIR)
         self.dataset = LeRobotDataset(self.REPO_ID, root=self.DATASET_DIR)
         self.fps = self.dataset.fps
 
