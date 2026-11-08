@@ -148,7 +148,7 @@ class MujocoEnv:
             self.step_env()
 
     def randomise_cube_position(self):
-        r = np.random.uniform(0.05, 0.25)
+        r = np.random.uniform(0.1, 0.25)
         theta = np.random.uniform(-np.pi / 2, np.pi / 2)
         new_position = [
             r * np.cos(theta),
