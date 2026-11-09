@@ -19,6 +19,7 @@ the recorded initial setup but the policy always observes fresh simulation image
 
 import argparse
 import math
+import os
 import time
 from pathlib import Path
 
@@ -33,12 +34,13 @@ from lerobot.policies.factory import make_pre_post_processors
 from mujoco_env import MujocoEnv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_CHECKPOINT = SCRIPT_DIR / "outputs/train/act_initial_test/checkpoints/last/pretrained_model"
+DEFAULT_CHECKPOINT = SCRIPT_DIR / "outputs/train/act_55_episodes_solenoid_latched/checkpoints/last/pretrained_model"
 CAMERAS = {
     "observation.workspace_image": "workspace",
     "observation.end_effector_image": "ee_camera",
 }
 JOINT_NAMES = ("joint1", "joint2", "joint3", "joint4")
+WINDOW_NAME = "ACT inference: workspace | end effector (q quit, r reset)"
 
 
 class FrameClock:
@@ -133,7 +135,7 @@ def main():
     parser.add_argument(
         "--fps", type=float, default=MujocoEnv.RENDER_HZ, help="Must match the recording FPS (default: 25)"
     )
-    parser.add_argument("--episode-seconds", type=float, default=200.0, help="Timeout in simulation seconds")
+    parser.add_argument("--episode-seconds", type=float, default=20.0, help="Timeout in simulation seconds")
     parser.add_argument("--episodes", type=int, default=1, help="Number of episodes; 0 runs until q or Ctrl+C")
     parser.add_argument(
         "--episode-index", type=int, default=None, help="Start from this recorded episode's initial setup"
@@ -146,6 +148,10 @@ def main():
         "--no-real-time", action="store_true", help="Skip wall-clock pacing; keep simulation timing intact"
     )
     args = parser.parse_args()
+    if not args.headless:
+        # Qt's X11 shared-memory transport crosses a container boundary here.
+        # Set this before the first HighGUI call initializes QApplication.
+        os.environ.setdefault("QT_XCB_NO_MITSHM", "1")
     if not math.isfinite(args.fps) or args.fps <= 0:
         parser.error("--fps must be positive and finite")
     if not math.isfinite(args.episode_seconds) or args.episode_seconds <= 0 or args.episodes < 0:
@@ -220,6 +226,7 @@ def main():
     )
 
     renderer = mujoco.Renderer(env.model, height=height, width=width)
+    window_created = False
     try:
         with torch.inference_mode():
             episode = 0
@@ -258,7 +265,17 @@ def main():
                     if not args.headless:
                         display_start = time.perf_counter()
                         display = cv2.hconcat([cv2.cvtColor(img, cv2.COLOR_RGB2BGR) for img in images])
-                        cv2.imshow("ACT inference: workspace | end effector (q quit, r reset)", display)
+                        if not window_created:
+                            cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL)
+                            cv2.resizeWindow(WINDOW_NAME, display.shape[1], display.shape[0])
+                        cv2.imshow(WINDOW_NAME, display)
+                        if not window_created:
+                            # Let Qt/WSLg map the window before requesting its
+                            # position. This startup wait runs only once.
+                            cv2.waitKey(50)
+                            cv2.moveWindow(WINDOW_NAME, 900, 450)
+                            cv2.waitKey(1)
+                            window_created = True
                         window_seconds["display"] += time.perf_counter() - display_start
                     reset_requested = False
                     for _ in range(ticks_per_action):
@@ -318,9 +335,14 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        renderer.close()
-        if not args.headless:
-            cv2.destroyAllWindows()
+        try:
+            if not args.headless:
+                cv2.destroyAllWindows()
+                # Process Qt/X11 window destruction before releasing MuJoCo's
+                # graphics context, including on timeout or early return.
+                cv2.waitKey(1)
+        finally:
+            renderer.close()
 
 
 if __name__ == "__main__":
