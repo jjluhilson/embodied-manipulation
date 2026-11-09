@@ -2,3 +2,4 @@ docker/arm32v7_ros_docker/
 MUJOCO_LOG.txt
 __pycache__
 outputs/
+demo_data/
