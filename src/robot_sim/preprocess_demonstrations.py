@@ -1,6 +1,7 @@
 """Build a pause-compressed LeRobot dataset from keyboard demonstrations.
 
-Each retained observation stays paired with its original following action.
+Each retained observation stays paired with its original following action,
+except that the solenoid action stays ON from the first release to episode end.
 Retained frames become consecutive frames at the original FPS. This removes
 human waiting time rather than preserving the duration of removed pauses.
 """
@@ -87,6 +88,7 @@ def preprocess_dataset(
         for episode_index, episode in episode_frames.items():
             retained_indices = episode["retained_indices"]
             output_episode = destination.num_episodes if retained_indices else None
+            solenoid_latched = False
             for index in retained_indices:
                 frame = source[index]
                 output_frame = {"task": frame["task"]}
@@ -97,6 +99,9 @@ def preprocess_dataset(
                         value = value.transpose(1, 2, 0)
                         value = (np.clip(value, 0, 1) * 255).round().astype(np.uint8)
                     output_frame[key] = value.copy()
+                solenoid_latched = solenoid_latched or bool(output_frame["action"][5] >= 0.5)
+                if solenoid_latched:
+                    output_frame["action"][5] = 1.0
                 destination.add_frame(output_frame)
             if retained_indices:
                 # Keep episode boundaries: ACT chunks must not span demonstrations.
@@ -127,6 +132,7 @@ def preprocess_dataset(
         "retained_frames": retained_frames,
         "removed_frames": source.num_frames - retained_frames,
         "motion_epsilon": motion_epsilon,
+        "solenoid_action_latched": True,
         "fps": source.fps,
         "timing": "Idle frames removed; retained actions are consecutive at the source FPS.",
     }
