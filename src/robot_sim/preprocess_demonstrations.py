@@ -4,6 +4,8 @@ Each retained observation stays paired with its original following action,
 except that the solenoid action stays ON from the first release to episode end.
 Retained frames become consecutive frames at the original FPS. This removes
 human waiting time rather than preserving the duration of removed pauses.
+Idle frames are retained from 0.2 s before attachment through 0.4 s after,
+and from the first solenoid activation through the end of each episode.
 """
 
 import copy
@@ -49,17 +51,53 @@ def preprocess_dataset(
         )
 
     source = LeRobotDataset(repo_id, root=source_root, episodes=episodes)
+    if "cube_attached" not in source.meta.features:
+        raise ValueError("Settling windows require the recorded cube_attached feature")
     episode_frames = {}
-    for index in range(source.num_frames):
+    for index in range(
+        source.num_frames
+    ):  # annotate frames with information - if has an action (active), if cube attached, if solenoid active
         frame = source[index]
         episode_index = int(frame["episode_index"])
         episode = episode_frames.setdefault(
-            episode_index, {"source_frames": 0, "retained_indices": [], "source_frame_indices": []}
+            episode_index,
+            {
+                "source_frames": 0,
+                "indices": [],
+                "source_frame_indices": [],
+                "active": [],
+                "attached": [],
+                "solenoid": [],
+            },
         )
         episode["source_frames"] += 1
-        if is_active_frame(to_numpy(frame["action"]), to_numpy(frame["observation.state"]), motion_epsilon):
-            episode["retained_indices"].append(index)
-            episode["source_frame_indices"].append(int(frame["frame_index"]))
+        action = to_numpy(frame["action"])
+        episode["indices"].append(index)
+        episode["source_frame_indices"].append(int(frame["frame_index"]))
+        episode["active"].append(is_active_frame(action, to_numpy(frame["observation.state"]), motion_epsilon))
+        episode["attached"].append(bool(to_numpy(frame["cube_attached"]).item()))
+        episode["solenoid"].append(bool(action[5] >= 0.5))
+
+    for episode in episode_frames.values():  # use annotated frames to keep active frames or ones within specified timing of cube attachment. also all frames after the solenoid releases
+        # Select windows on original frame times before compressing pauses.
+        times = np.asarray(episode["source_frame_indices"], dtype=np.float64) / source.fps  # converted to seconds
+        keep = np.asarray(episode["active"], dtype=bool)
+        attached = np.asarray(episode["attached"], dtype=bool)
+        for start in np.flatnonzero(
+            attached & ~np.r_[False, attached[:-1]]
+        ):  # for each transition to True indice ('start') in attached
+            keep |= (times >= times[start] - 0.2 - 1e-9) & (
+                times <= times[start] + 0.4 + 1e-9
+            )  # preserve frames between -0.2 and +0.4 s from attachment (with a small FP rounding tolerance)
+
+        releases = np.flatnonzero(episode["solenoid"])
+        if len(releases):
+            keep[releases[0] :] = True
+
+        episode["retained_indices"] = [index for index, retained in zip(episode["indices"], keep) if retained]
+        episode["source_frame_indices"] = [
+            index for index, retained in zip(episode["source_frame_indices"], keep) if retained
+        ]
     retained_frames = sum(len(episode["retained_indices"]) for episode in episode_frames.values())
     if not retained_frames:
         raise ValueError(f"Selected episodes have no active frames at motion_epsilon={motion_epsilon}")
@@ -133,8 +171,10 @@ def preprocess_dataset(
         "removed_frames": source.num_frames - retained_frames,
         "motion_epsilon": motion_epsilon,
         "solenoid_action_latched": True,
+        "attachment_window_seconds": {"before": 0.2, "after": 0.4},
+        "preserve_release_to_episode_end": True,
         "fps": source.fps,
-        "timing": "Idle frames removed; retained actions are consecutive at the source FPS.",
+        "timing": "Idle frames outside protected windows removed; retained actions are consecutive at the source FPS.",
     }
     (destination_root / "preprocessing.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(
