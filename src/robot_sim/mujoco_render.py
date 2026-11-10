@@ -20,9 +20,9 @@ L42 = 0.02525
 L4 = math.sqrt(L41**2 + L42**2)
 
 
-def label(img: np.ndarray, text: str) -> np.ndarray:
-    cv2.putText(img, text, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
-    cv2.putText(img, text, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
+def label(img: np.ndarray, text: str, position: tuple[int, int] = (10, 28)) -> np.ndarray:
+    cv2.putText(img, text, position, cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
+    cv2.putText(img, text, position, cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
     return img
 
 
@@ -72,6 +72,10 @@ if __name__ == "__main__":
             control_step = (control_step + 1) % steps_per_render
 
             if control_step == 0:  # render
+                heading, radius, height, pitch = kinematics.forward_kinematics(
+                    *mujoco_env.joint_angles
+                )  # measured not recorded values
+
                 # Render from the "workspace" camera and show it with OpenCV
                 renderer.update_scene(mujoco_env.data, camera="workspace")
                 workspace_frame = renderer.render()  # RGB
@@ -83,14 +87,15 @@ if __name__ == "__main__":
                 ee_camera_frame_bgr = label(cv2.cvtColor(ee_camera_frame, cv2.COLOR_RGB2BGR), "ee view")
 
                 combined_frame = cv2.hconcat([workspace_frame_bgr, ee_camera_frame_bgr])
+                label(
+                    combined_frame,
+                    f"ee_pitch: {math.degrees(pitch):+.1f} deg ({pitch:+.3f} rad)",
+                    (10, combined_frame.shape[0] - 15),
+                )
 
                 cv2.imshow("Dual camera view", combined_frame)
 
                 if record and mujoco_env.start_recording:
-                    heading, radius, height, pitch = kinematics.forward_kinematics(
-                        *mujoco_env.joint_angles
-                    )  # measured not recorded values
-
                     commanded_robot_state = mujoco_env.commanded_robot_state
 
                     if pending_data is not None:
