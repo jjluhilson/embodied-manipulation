@@ -89,7 +89,8 @@ if __name__ == "__main__":
                 combined_frame = cv2.hconcat([workspace_frame_bgr, ee_camera_frame_bgr])
                 label(
                     combined_frame,
-                    f"ee_pitch: {math.degrees(pitch):+.1f} deg ({pitch:+.3f} rad)",
+                    f"ee_pitch: {math.degrees(pitch):+.1f} deg ({pitch:+.3f} rad)  "
+                    f"pump: {'ON' if mujoco_env.commanded_robot_state.pump else 'OFF'}",
                     (10, combined_frame.shape[0] - 15),
                 )
 
