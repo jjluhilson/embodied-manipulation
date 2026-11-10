@@ -34,7 +34,7 @@ from lerobot.policies.factory import make_pre_post_processors
 from mujoco_env import MujocoEnv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_CHECKPOINT = SCRIPT_DIR / "outputs/train/act_55_episodes_solenoid_latched/checkpoints/last/pretrained_model"
+DEFAULT_CHECKPOINT = SCRIPT_DIR / "outputs/train/act_112_episodes_settling/checkpoints/last/pretrained_model"
 CAMERAS = {
     "observation.workspace_image": "workspace",
     "observation.end_effector_image": "ee_camera",

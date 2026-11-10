@@ -136,6 +136,9 @@ def preprocess_dataset(
                         # LeRobot reads float CHW RGB; its writer accepts HWC uint8 RGB.
                         value = value.transpose(1, 2, 0)
                         value = (np.clip(value, 0, 1) * 255).round().astype(np.uint8)
+                    elif value.ndim == 0 and feature["shape"] == (1,):
+                        # LeRobot reads one-element features such as bools as scalars.
+                        value = value.reshape(1)
                     output_frame[key] = value.copy()
                 solenoid_latched = solenoid_latched or bool(output_frame["action"][5] >= 0.5)
                 if solenoid_latched:
