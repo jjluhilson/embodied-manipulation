@@ -120,7 +120,7 @@ def reset_scene(env: MujocoEnv, initial_frame: dict | None):
                 solenoid=bool(state[5] >= 0.5),
             )
         )
-        env.set_cube_position(initial_frame["initial_cube_position"].cpu().numpy())
+        env.set_cube_position(initial_frame["cube_position"].cpu().numpy())
         env.set_plate_position(initial_frame["plate_position"].cpu().numpy())
 
 

@@ -60,7 +60,7 @@ if __name__ == "__main__":
                     control_step = 0
                     loop_iteration = 0
                     iteration_count = 0
-                    mujoco_env.set_cube_position(frame["initial_cube_position"])
+                    mujoco_env.set_cube_position(frame["cube_position"])
                     mujoco_env.set_plate_position(frame["plate_position"])
 
                     state = to_numpy(frame["observation.state"])

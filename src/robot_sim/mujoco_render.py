@@ -11,7 +11,6 @@ from dataset_handler import Dataset
 from mujoco_env import MujocoEnv
 
 IMG_SIZE = 480
-JOINT_NAMES = ["joint1", "joint2", "joint3", "joint4"]
 
 L1 = 0.1205
 L2 = 0.14
@@ -46,8 +45,6 @@ if __name__ == "__main__":
     if record:
         dataset_handler = Dataset(fps=mujoco_env.RENDER_HZ, img_size=IMG_SIZE, pull_from_hub=args.pull_from_hub)
         dataset = dataset_handler.dataset
-
-    joint_qpos_indices = np.array([mujoco_env.model.joint(name).qposadr for name in JOINT_NAMES])
 
     iteration_count = 0
     last_time = time.perf_counter()
@@ -90,9 +87,8 @@ if __name__ == "__main__":
                 cv2.imshow("Dual camera view", combined_frame)
 
                 if record and mujoco_env.start_recording:
-                    joint_angles = mujoco_env.data.qpos[joint_qpos_indices]  # read joint angles
                     heading, radius, height, pitch = kinematics.forward_kinematics(
-                        joint_angles[0][0], joint_angles[1][0], joint_angles[2][0], joint_angles[3][0]
+                        *mujoco_env.joint_angles
                     )  # measured not recorded values
 
                     commanded_robot_state = mujoco_env.commanded_robot_state
@@ -118,7 +114,8 @@ if __name__ == "__main__":
                                     commanded_robot_state.solenoid,
                                 ]
                             ).astype(np.float32),
-                            "initial_cube_position": np.array(mujoco_env.cube.initial_position).astype(np.float32),
+                            "cube_position": mujoco_env.cube_position.astype(np.float32),
+                            "cube_attached": np.array([mujoco_env.attached], dtype=np.bool_),
                             "plate_position": np.array(mujoco_env.plate.initial_position).astype(np.float32),
                             "task": "Move the cube to the green plate",
                         },

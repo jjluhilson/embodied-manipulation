@@ -37,8 +37,11 @@ class MujocoEnv:
 
     DEFAULT_DOF = 4
 
+    JOINT_NAMES = ["joint1", "joint2", "joint3", "joint4"]
+
     def __init__(self, listen_to_ros: bool = True):
         self.model = mujoco.MjModel.from_xml_path(self.MODEL_PATH)
+        self._joint_qpos_indices = [int(self.model.joint(name).qposadr[0]) for name in self.JOINT_NAMES]
 
         self.data = mujoco.MjData(self.model)
         mujoco.mj_forward(self.model, self.data)
@@ -72,6 +75,16 @@ class MujocoEnv:
         self.attached = False
 
         self.commanded_robot_state = kinematics.RobotState()  # state as commanded via the action calculator. NOT the same as the recorded state by reading joints state in MuJoCo
+
+    @property
+    def joint_angles(self) -> np.ndarray:
+        """Measured angles of the four arm joints."""
+        return self.data.qpos[self._joint_qpos_indices]
+
+    @property
+    def cube_position(self) -> np.ndarray:
+        """Current cube position in world coordinates."""
+        return self.data.qpos[self.cube.qpos_addr : self.cube.qpos_addr + 3].copy()
 
     def step_env(self):
         # apply latest robot joint angles

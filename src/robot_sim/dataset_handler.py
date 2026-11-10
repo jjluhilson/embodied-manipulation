@@ -50,10 +50,15 @@ class Dataset:
                         "shape": (6,),
                         "names": ["state"],  # heading, radius, height, pitch, pump, solenoid
                     },
-                    "initial_cube_position": {
+                    "cube_position": {
                         "dtype": "float32",
                         "shape": (3,),
-                        "names": ["initial_cube_position"],  # x, y, z
+                        "names": ["cube_position"],  # live x, y, z
+                    },
+                    "cube_attached": {
+                        "dtype": "bool",
+                        "shape": (1,),
+                        "names": ["cube_attached"],
                     },
                     "plate_position": {
                         "dtype": "float32",
@@ -85,7 +90,8 @@ class Frame:
     end_effector_image: np.ndarray  # (H, W, 3) uint8 RGB
     state: np.ndarray  # (6,) heading, radius, height, pitch, pump, solenoid
     action: np.ndarray  # (6,) heading, radius, height, pitch deltas, pump, solenoid
-    initial_cube_position: np.ndarray  # (3,) x, y, z
+    cube_position: np.ndarray  # (3,) live x, y, z
+    cube_attached: np.ndarray  # (1,) bool
     plate_position: np.ndarray  # (3,) x, y, z
 
 
