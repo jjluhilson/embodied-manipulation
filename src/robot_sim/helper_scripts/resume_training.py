@@ -37,6 +37,17 @@ if __name__ == "__main__":
         parser.error(f"Saved training dataset not found: {dataset_root}; run in the original training environment")
 
     print(f"Resuming from step {completed_steps} to {args.steps} total steps", flush=True)
+    if config["policy"]["type"] == "act_history":
+        # Register the local config before LeRobot parses its saved "act_history" type;
+        # the registry then locates the model/processor using the same naming conventions as training.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import configuration_act_history  # noqa: F401 -- register the optional history policy
+        from lerobot.scripts.lerobot_train import train
+
+        sys.argv = [sys.argv[0], f"--config_path={config_path}", "--resume=true", f"--steps={args.steps}"]
+        train()
+        sys.exit(0)
+
     subprocess.run(
         [
             sys.executable,

@@ -18,6 +18,7 @@ Reference: https://huggingface.co/docs/lerobot/act
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 
 DEFAULT_DATASET_ROOT = Path(__file__).resolve().parent / "demo_data"
@@ -30,7 +31,9 @@ def positive_int(value: str) -> int:
     return number
 
 
-def main() -> None:
+def main(*, configure_parser=None, policy_config_factory=None) -> None:
+    # Direct execution leaves these hooks unset and uses standard ACT.
+    # train_act_history.py supplies callbacks to add history arguments and build its config.
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset-root", type=Path, default=DEFAULT_DATASET_ROOT)
     parser.add_argument("--repo-id", default="jjluhilson/henry_pnp_repo", help="LeRobot dataset identifier")
@@ -57,6 +60,8 @@ def main() -> None:
         default=1e-4,
         help="Discard idle frames when all four motion deltas are within this tolerance and gripper states do not change",
     )
+    if configure_parser is not None:
+        configure_parser(parser)
     args = parser.parse_args()
 
     n_action_steps = (
@@ -109,10 +114,15 @@ def main() -> None:
     training_repo_id = preprocess_dataset(
         args.repo_id, dataset_root, training_root, episodes=args.episodes, motion_epsilon=args.motion_epsilon
     )
+    make_policy_config = (
+        ACTConfig if policy_config_factory is None else partial(policy_config_factory, args, info["fps"])
+    )
+    # For history, partial binds (args, fps) to make_history_config; the shared
+    # device/chunk/optimizer arguments below are then passed through **kwargs.
     config = TrainPipelineConfig(
         dataset=DatasetConfig(repo_id=training_repo_id, root=str(training_root)),
         env=None,  # No rollout evaluation: MujocoEnv is not a LeRobot evaluation environment
-        policy=ACTConfig(
+        policy=make_policy_config(
             device=device,
             push_to_hub=False,
             chunk_size=args.chunk_size,
@@ -133,6 +143,11 @@ def main() -> None:
         f"Training ACT on all preprocessed episodes at {info['fps']} FPS, chunk size {args.chunk_size}, device {device}",
         flush=True,
     )
+    # LeRobot creates the policy from config.policy.type. For "act_history", its
+    # registry finds ACTHistoryConfig, then imports modeling_act_history.ACTHistoryPolicy
+    # by naming convention. Standard "act" resolves to LeRobot's built-in ACTPolicy.
+    # The dataset factory also reads observation_delta_indices: history requests
+    # past images/states; standard ACT requests only the current observation.
     train(config)
     print(f"Latest checkpoint: {output_dir / 'checkpoints/last/pretrained_model'}")
 

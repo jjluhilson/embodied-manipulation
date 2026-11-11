@@ -124,7 +124,9 @@ def reset_scene(env: MujocoEnv, initial_frame: dict | None):
         env.set_plate_position(initial_frame["plate_position"].cpu().numpy())
 
 
-def main():
+def main(*, configure_parser=None, config_class=ACTConfig, policy_class=ACTPolicy):
+    # Standard execution uses the default ACT classes. infer_act_history.py passes
+    # the history classes explicitly while reusing this simulation/control loop.
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--checkpoint", default=str(DEFAULT_CHECKPOINT), help="Local pretrained_model directory or HF repo"
@@ -147,6 +149,8 @@ def main():
     parser.add_argument(
         "--no-real-time", action="store_true", help="Skip wall-clock pacing; keep simulation timing intact"
     )
+    if configure_parser is not None:
+        configure_parser(parser)
     args = parser.parse_args()
     if not args.headless:
         # Qt's X11 shared-memory transport crosses a container boundary here.
@@ -173,7 +177,9 @@ def main():
 
         checkpoint = Path(snapshot_download(args.checkpoint, revision=args.revision))
 
-    config = ACTConfig.from_pretrained(checkpoint)
+    # The selected config class loads the saved policy settings; history settings
+    # such as observation count/FPS come from the checkpoint, not a new CLI override.
+    config = config_class.from_pretrained(checkpoint)
     config.device = device
     # The checkpoint supplies all backbone weights; no ImageNet download is needed.
     config.pretrained_backbone_weights = None
@@ -194,7 +200,9 @@ def main():
         parser.error("Both camera inputs must have matching RGB image shapes")
     _, height, width = next(iter(image_shapes))
 
-    policy = ACTPolicy.from_pretrained(checkpoint, config=config, strict=True).to(device).eval()
+    # Inference constructs the class supplied by the entry point directly. Training
+    # instead asks LeRobot's factory to discover the policy from the config's registry name.
+    policy = policy_class.from_pretrained(checkpoint, config=config, strict=True).to(device).eval()
     preprocessor, postprocessor = make_pre_post_processors(
         policy_cfg=config,
         pretrained_path=checkpoint,
@@ -232,6 +240,7 @@ def main():
             episode = 0
             while args.episodes == 0 or episode < args.episodes:
                 reset_scene(env, initial_frame)
+                # History policy overrides reset() to clear its observation buffer too.
                 policy.reset()
                 preprocessor.reset()
                 postprocessor.reset()
@@ -257,6 +266,9 @@ def main():
                     observation, images = observe(env, renderer, joint_addresses)
                     window_seconds["observation"] += time.perf_counter() - observation_start
                     inference_start = time.perf_counter()
+                    # Both policies receive one normalized current observation here.
+                    # ACTHistoryPolicy.select_action() buffers/stacks previous frames
+                    # before delegating to ACT's action queue; standard ACT uses this frame.
                     action = postprocessor(policy.select_action(preprocessor(observation)))
                     action = action.squeeze(0).detach().cpu().numpy()
                     delta = action_to_control_delta(action, ticks_per_action)
