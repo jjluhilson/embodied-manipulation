@@ -44,12 +44,18 @@ def main():
     rate = rospy.Rate(frequency)
     timeout = 1.0 / frequency
 
-    print("Control the Cartesian Position!")
-    print("-------------------------------")
-    print("w / s : +x / -x")
-    print("a / d : +y / -y")
-    print("q / e : +z / -z")
-    print("\nCTRL-C to quit")
+    print(
+        "\nKeyboard teleoperation\n"
+        "----------------------\n"
+        "w / s : reach out / in\n"
+        "a / d : turn base left / right\n"
+        "q / e : raise / lower arm\n"
+        "r / f : increase / decrease gripper pitch\n"
+        "1     : toggle vacuum pump\n"
+        "2     : release object\n"
+        "\nCTRL-C to quit\n",
+        flush=True,
+    )
 
     try:
         while not rospy.is_shutdown():

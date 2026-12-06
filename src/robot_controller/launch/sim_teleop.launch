@@ -1,0 +1,16 @@
+<launch>
+    <node pkg="robot_controller"
+          type="keyboard_mapper.py"
+          name="keyboard_mapper"
+          output="screen" />
+
+    <node pkg="robot_controller"
+          type="action_calculator.py"
+          name="action_calculator"
+          output="screen" />
+
+    <node pkg="robot_controller"
+          type="send_joint_states_to_mujoco.py"
+          name="send_joint_states_to_mujoco"
+          output="screen" />
+</launch>
