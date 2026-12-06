@@ -6,9 +6,9 @@ Henry is a custom four-axis robot arm with a pneumatic suction gripper. This pro
 
 ## MuJoCo demos
 
-| Keyboard teleoperation and recording | Demonstration replay |
-| --- | --- |
-| *GIF placeholder* | *GIF placeholder* |
+Recorded teleoperation (top) and replayed actions (bottom), each shown from the workspace and wrist cameras.
+
+![Recorded teleoperation and action replay in MuJoCo](docs/media/mujoco-playback.gif)
 
 ## Hardware progression
 
