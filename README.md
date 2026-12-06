@@ -2,18 +2,28 @@
 
 Henry is a custom four-axis robot arm with a pneumatic suction gripper. This project brings together its control software, a MuJoCo simulation and a demonstration-recording pipeline to train models for robot manipulation.
 
-The arm began as a laser-pointing robot and developed into a pick-and-place platform. The current Henry is the second iteration with a pneumatic gripper.
-
 **Stack:** Python · ROS 1 (Noetic) · MuJoCo · Hugging Face LeRobot · Raspberry Pi · Docker
 
-## Demos
+## MuJoCo demos
 
-| Stage | Media |
+| Keyboard teleoperation and recording | Demonstration replay |
 | --- | --- |
-| Laser-pointing robot | *GIF placeholder* |
-| Early pick-and-place prototype | *GIF placeholder* |
-| Henry — USB drawing tablet teleoperation | *GIF placeholder* |
-| MuJoCo — keyboard teleoperation, recording and replay | *GIF placeholder* |
+| *GIF placeholder* | *GIF placeholder* |
+
+## Hardware progression
+
+The current arm is much more mechanically stable than the first pneumatic build. An earlier laser-pointing version mapped the drawing tablet's pen position to a virtual grid on a wall.
+
+| Early pick-and-place arm | Henry — USB drawing tablet teleoperation |
+| --- | --- |
+| ![Early pneumatic arm picking up and lifting a container](docs/media/early-arm.gif) | ![Henry picking up, lifting and lowering an object](docs/media/current-arm.gif) |
+
+<details>
+<summary>Current hardware</summary>
+
+<img src="docs/media/henry.jpg" alt="Henry's current arm and pneumatic suction gripper" width="360">
+
+</details>
 
 ## Implementation
 
@@ -28,3 +38,9 @@ The arm began as a laser-pointing robot and developed into a pick-and-place plat
 The `main` branch contains simulation, demonstration recording and replay. Training an Action Chunking Transformer (ACT) is in progress on `train_act`. Planned experiments include a diffusion policy and fine-tuning a vision-language-action (VLA) model such as π0.5.
 
 > ACT implementation details and results to be added once `train_act` is merged.
+
+## Where it started
+
+Before university, I built an arm from popsicle sticks, controlling each joint individually through a button matrix without inverse kinematics.
+
+![The original popsicle-stick arm, with each joint controlled through a button matrix](docs/media/popsicle-arm.gif)
