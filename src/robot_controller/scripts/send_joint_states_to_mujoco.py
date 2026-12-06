@@ -30,16 +30,16 @@ class JointStateSocketClient:
         threading.Thread(target=self.receive_data, daemon=True).start()
 
     def connect_socket(self):
+        rospy.loginfo("Connecting to MuJoCo socket at %s:%s...", self.host, self.port)
         while not rospy.is_shutdown():
             try:
-                rospy.loginfo(f"Attempting to connect to MuJoCo socket at {self.host}:{self.port}...")
                 self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 self.socket.connect((self.host, self.port))
                 self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 rospy.loginfo("Connected to MuJoCo socket successfully!")
                 break
             except socket.error:
-                rospy.logwarn("Connection failed. Retrying in 1 second...")
+                rospy.logwarn_throttle(10.0, "MuJoCo socket unavailable; retrying every second.")
                 rospy.sleep(1.0)
 
     def send_data(self):
@@ -114,11 +114,12 @@ class JointStateSocketClient:
                 data = self._recv_exact(conn, response_size)
 
                 if not data:
-                    rospy.logwarn("MuJoCo socket disconnected.")
+                    rospy.logwarn_throttle(5.0, "MuJoCo socket disconnected.")
+                    rospy.sleep(0.1)
                     continue
 
                 heading, radius, height, pitch, pump, solenoid = struct.unpack(response_format, data)
-                rospy.loginfo(f"Received from MuJoCo: {heading, radius, height, pitch, pump, solenoid}")
+                rospy.logdebug("Received from MuJoCo: %s", (heading, radius, height, pitch, pump, solenoid))
 
                 msg = RobotStateMsg()
                 msg.heading = heading
@@ -135,7 +136,8 @@ class JointStateSocketClient:
                 self.pub.publish(msg)
 
             except socket.error as exc:
-                rospy.logerr(f"Error receiving from MuJoCo: {exc}")
+                rospy.logerr_throttle(5.0, "Error receiving from MuJoCo: %s", exc)
+                rospy.sleep(0.1)
 
 
 if __name__ == "__main__":
