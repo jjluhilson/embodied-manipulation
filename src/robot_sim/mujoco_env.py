@@ -134,23 +134,29 @@ class MujocoEnv:
                 print("Stop recording")
 
     def set_random_arm_state(self):
-        rand_heading = np.random.uniform(-np.pi / 2, np.pi / 2)
-        rand_radius = np.random.uniform(0.02, 0.25)
-        rand_height = np.random.uniform(0.15, 0.4)
-        rand_pitch = np.random.uniform(-np.pi / 4, np.pi / 4)
+        while True:  # try to generate new random arm state until reachable
+            rand_heading = np.random.uniform(-np.pi / 2, np.pi / 2)
+            rand_radius = np.random.uniform(0.02, 0.25)
+            rand_height = np.random.uniform(0.15, 0.4)
+            rand_pitch = np.random.uniform(-np.pi / 4, np.pi / 4)
 
-        state = kinematics.RobotState(
-            heading=rand_heading,
-            radius=rand_radius,
-            height=rand_height,
-            ee_pitch=rand_pitch,
-            pump=False,
-            solenoid=False,
-        )
+            state = kinematics.RobotState(
+                heading=rand_heading,
+                radius=rand_radius,
+                height=rand_height,
+                ee_pitch=rand_pitch,
+                pump=False,
+                solenoid=False,
+            )
+            if kinematics.reachable(state):
+                break
 
         self.set_arm_state(state)
 
     def set_arm_state(self, state: kinematics.RobotState):
+        if not kinematics.reachable(state):
+            raise ValueError(f"Unreachable arm state: {state}")
+
         if self.listen_to_ros:
             self.socket_server.set_arm_state(state)
             time.sleep(0.2)  # allow ros to catch up
