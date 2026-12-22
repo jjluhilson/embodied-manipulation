@@ -31,7 +31,19 @@ The current arm is much more mechanically stable than the first pneumatic build.
 - **Robot control:** [`src/robot_controller/`](src/robot_controller/) contains the ROS nodes, forward and inverse kinematics, URDF and arm meshes. Manual inputs become joint commands; a Raspberry Pi drives the servos, vacuum pump and solenoid valve through `pigpio`.
 - **Simulation:** [`src/robot_sim/`](src/robot_sim/) models a cube-to-plate pick-and-place task, with workspace and wrist cameras and randomised starting poses. A TCP bridge connects ROS commands to MuJoCo. Suction is approximated by a contact-triggered weld constraint.
 - **Demonstrations and replay:** [`mujoco_render.py`](src/robot_sim/mujoco_render.py) records both camera views, robot state and actions at 25 Hz in LeRobot format, saving successful episodes. [`mujoco_playback.py`](src/robot_sim/mujoco_playback.py) restores each starting scene and replays the actions alongside the recorded views.
-- **Development:** [`docker/`](docker/) and the [`Makefile`](Makefile) define the laptop and Raspberry Pi environments; [`src/laptop_main/`](src/laptop_main/) provides RViz visualisation.
+- **Development:** [`docker/`](docker/) contains the Dockerfiles, Compose configuration and shell scripts for the laptop and Raspberry Pi environments; [`src/laptop_main/`](src/laptop_main/) provides RViz visualisation.
+
+## Development environments
+
+Use the shell scripts from the repository root (requires Docker Compose 2.30 or newer):
+
+| Action | Laptop | Raspberry Pi |
+| --- | --- | --- |
+| Build image | `./docker/build-laptop.sh` | `./docker/build-pi.sh` |
+| Start container | `./docker/start-laptop.sh` | `./docker/start-pi.sh` |
+| Stop and remove container | `./docker/kill-laptop.sh` | `./docker/kill-pi.sh` |
+
+Run the build script before the first start. After rebuilding, run the start script again to use the updated image.
 
 ## Model training
 

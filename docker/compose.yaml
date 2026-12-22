@@ -1,0 +1,44 @@
+name: embodied-manipulation
+
+services:
+  laptop:
+    image: laptop_image:latest
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.laptop
+    container_name: laptop_container
+    network_mode: host
+    shm_size: 2g
+    mem_limit: 8g
+    memswap_limit: 10g
+    gpus: all
+    environment:
+      - DISPLAY
+      - DISABLE_ROS1_EOL_WARNINGS=
+      - MUJOCO_GL=egl
+      - LD_LIBRARY_PATH=/usr/lib/wsl/lib
+    volumes:
+      - ../src:/root/ros_ws/src
+      - ../ruff.toml:/root/ros_ws/ruff.toml
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /usr/lib/wsl:/usr/lib/wsl
+    tty: true
+
+  pi:
+    image: pi_image:latest
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.pi
+    container_name: pi_container
+    network_mode: host
+    privileged: true
+    mem_limit: 600m
+    memswap_limit: 1g
+    environment:
+      - ROS_IP=192.168.8.244
+    volumes:
+      - ../src:/root/ros_ws/src
+      - ../ruff.toml:/root/ros_ws/ruff.toml
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+    tty: true
