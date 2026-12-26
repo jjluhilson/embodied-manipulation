@@ -41,7 +41,12 @@ class MujocoEnv:
 
     def __init__(self, listen_to_ros: bool = True):
         self.model = mujoco.MjModel.from_xml_path(self.MODEL_PATH)
-        self._joint_qpos_indices = [int(self.model.joint(name).qposadr[0]) for name in self.JOINT_NAMES]
+        joints = [self.model.joint(name) for name in self.JOINT_NAMES]
+        self._joint_qpos_indices = [int(joint.qposadr[0]) for joint in joints]
+        self.joint_limits = [  # grab joint limits from the model if they exist
+            tuple(self.model.jnt_range[joint.id]) if self.model.jnt_limited[joint.id] else (-np.inf, np.inf)
+            for joint in joints
+        ]
 
         self.data = mujoco.MjData(self.model)
         mujoco.mj_forward(self.model, self.data)
@@ -55,7 +60,7 @@ class MujocoEnv:
             self.start_recording = False
         else:
             # create independent robot state tracker for the sim when not depending on the ROS side tracker
-            self.robot_state_tracker = RobotStateTracker()
+            self.robot_state_tracker = RobotStateTracker(self.joint_limits)
 
         self.control_dt = 1.0 / self.CONTROL_HZ
         self.render_dt = 1.0 / self.RENDER_HZ
@@ -148,15 +153,14 @@ class MujocoEnv:
                 pump=False,
                 solenoid=False,
             )
-            if kinematics.reachable(state):
+            if kinematics.reachable(state, self.joint_limits):
                 break
 
         self.set_arm_state(state)
 
     def set_arm_state(self, state: kinematics.RobotState):
-        if not kinematics.reachable(state):
-            raise ValueError(f"Unreachable arm state: {state}")
-
+        """Sets the arm state.
+        Applies gripper commands regardless of reachability."""
         if self.listen_to_ros:
             self.socket_server.set_arm_state(state)
             time.sleep(0.2)  # allow ros to catch up

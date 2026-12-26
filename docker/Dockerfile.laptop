@@ -85,6 +85,7 @@ WORKDIR /root/ros_ws
 # -------------------------
 RUN apt-get update && apt-get install -y \
     python3-catkin-tools \
+    ros-noetic-urdfdom-py \
     && rm -rf /var/lib/apt/lists/*
 
 COPY src/ /root/ros_ws/src/

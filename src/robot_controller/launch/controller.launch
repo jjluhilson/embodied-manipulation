@@ -1,4 +1,6 @@
 <launch>
+    <include file="$(find robot_controller)/launch/robot_description.launch"/>
+
     <node pkg="robot_controller"
           type="publish_pad_data.py"
           name="pad_data_publisher"

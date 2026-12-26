@@ -7,8 +7,8 @@
     <default class="Joint">
       <!-- armature applies some rotational mass to the joint to prevent infinite aceceleration -->
       <!-- damping to absorb energy and prevent overshoot -->
-      <joint range="-3.141592654 3.141592654" armature="0.1" damping="100.0"/>
-      <position kp="5000" forcerange="-2000 2000" ctrlrange="-3.141592654 3.141592654"/>
+      <joint range="-3.142 3.142" armature="0.1" damping="100.0"/>
+      <position kp="5000" forcerange="-2000 2000" ctrlrange="-3.142 3.142"/>
     </default>
   </default>
 

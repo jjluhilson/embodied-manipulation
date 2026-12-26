@@ -1,4 +1,6 @@
 <launch>
+    <include file="$(find robot_controller)/launch/robot_description.launch"/>
+
     <node pkg="robot_controller"
           type="keyboard_mapper.py"
           name="keyboard_mapper"

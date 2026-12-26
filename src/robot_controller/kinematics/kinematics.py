@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import Optional, Sequence, Tuple
 
 L1 = 0.1205
 L2 = 0.14
@@ -112,19 +112,16 @@ def inverse_kinematics(
     return theta0, theta1, theta2, theta3
 
 
-def reachable(state: RobotState) -> bool:
-    # Heading is the base joint angle, limited to [-pi, pi].
-    if not -math.pi <= state.heading <= math.pi:
+def reachable(state: RobotState, joint_limits: Sequence[Tuple[float, float]]) -> bool:
+    if not all(math.isfinite(value) for value in (state.heading, state.radius, state.height, state.ee_pitch)):
         return False
 
-    radius_star = state.radius + L42 * math.sin(state.ee_pitch) - L41 * math.cos(state.ee_pitch)
-    height_star = state.height - L1 + L42 * math.cos(state.ee_pitch) + L41 * math.sin(state.ee_pitch)
-
-    cos_theta2 = -(radius_star**2 + height_star**2 - L2**2 - L3**2) / (2 * L2 * L3)
-
-    if abs(cos_theta2) > 1:  # Target pose is unreachable
+    joint_angles = inverse_kinematics(state)
+    if not joint_angles or len(joint_limits) != len(joint_angles):
         return False
-    return True
+    return all(  # check joint angles are finite and within limits
+        math.isfinite(angle) and lower <= angle <= upper for angle, (lower, upper) in zip(joint_angles, joint_limits)
+    )
 
 
 def forward_kinematics(theta0, theta1, theta2, theta3):

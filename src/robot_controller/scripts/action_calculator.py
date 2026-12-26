@@ -7,6 +7,7 @@ import rospy
 from kinematics.kinematics import CartesianTarget, RobotState, RobotStateDelta
 from kinematics.robot_state_tracker import RobotStateTracker
 from sensor_msgs.msg import JointState
+from urdf_parser_py.urdf import URDF
 
 from robot_controller.msg import (
     CartesianGoalMsg,
@@ -19,6 +20,8 @@ from robot_controller.msg import (
 
 class ActionCalculator:
     def __init__(self):
+        model = URDF.from_parameter_server()  # loads from published robot_description
+
         # Publishers
         self.robot_command_pub = rospy.Publisher(
             "/robot_command",
@@ -48,7 +51,10 @@ class ActionCalculator:
 
         self.joint_names = ["joint1", "joint2", "joint3", "joint4"]
 
-        self.robot_state_tracker = RobotStateTracker()
+        joint_limits = [
+            (model.joint_map[name].limit.lower, model.joint_map[name].limit.upper) for name in self.joint_names
+        ]
+        self.robot_state_tracker = RobotStateTracker(joint_limits)
 
         # set appropriate default joint angles
         self.theta0, self.theta1, self.theta2, self.theta3 = self.robot_state_tracker.joint_angles
