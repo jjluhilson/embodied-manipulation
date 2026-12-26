@@ -5,8 +5,10 @@ Solenoid actions stay ON from the first release to episode end; observed
 solenoid states stay ON from the following frame.
 Retained frames become consecutive frames at the original FPS. This removes
 human waiting time rather than preserving the duration of removed pauses.
-Idle frames are retained from 0.2 s before attachment through 0.4 s after,
-and from the first solenoid activation through the end of each episode.
+Idle frames are retained from 0.2 s before attachment through 0.2 s after.
+At 25 FPS, this is five frames before, the attachment frame, and five frames
+after. Frames from the first solenoid activation through the end of each
+episode are also retained.
 """
 
 import copy
@@ -55,9 +57,8 @@ def preprocess_dataset(
     if "cube_attached" not in source.meta.features:
         raise ValueError("Settling windows require the recorded cube_attached feature")
     episode_frames = {}
-    for index in range(
-        source.num_frames
-    ):  # annotate frames with information - if has an action (active), if cube attached, if solenoid active
+    # Identify active frames (with action), attachment states, and releases
+    for index in range(source.num_frames):
         frame = source[index]
         episode_index = int(frame["episode_index"])
         episode = episode_frames.setdefault(
@@ -79,18 +80,17 @@ def preprocess_dataset(
         episode["attached"].append(bool(to_numpy(frame["cube_attached"]).item()))
         episode["solenoid"].append(bool(action[5] >= 0.5))
 
-    for episode in episode_frames.values():  # use annotated frames to keep active frames or ones within specified timing of cube attachment. also all frames after the solenoid releases
-        # Select windows on original frame times before compressing pauses.
-        times = np.asarray(episode["source_frame_indices"], dtype=np.float64) / source.fps  # converted to seconds
+    for episode in episode_frames.values():
+        # Select windows using original timestamps, before removing idle frames.
+        times = np.asarray(episode["source_frame_indices"], dtype=np.float64) / source.fps
         keep = np.asarray(episode["active"], dtype=bool)
         attached = np.asarray(episode["attached"], dtype=bool)
-        for start in np.flatnonzero(
-            attached & ~np.r_[False, attached[:-1]]
-        ):  # for each transition to True indice ('start') in attached
-            keep |= (times >= times[start] - 0.2 - 1e-9) & (
-                times <= times[start] + 0.4 + 1e-9
-            )  # preserve frames between -0.2 and +0.4 s from attachment (with a small FP rounding tolerance)
+        # Each False -> True transition marks an attachment. Keep 0.2 s on either side.
+        # Include both endpoints with a small floating-point tolerance.
+        for start in np.flatnonzero(attached & ~np.r_[False, attached[:-1]]):
+            keep |= (times >= times[start] - 0.2 - 1e-9) & (times <= times[start] + 0.2 + 1e-9)
 
+        # Preserve release and the subsequent settling through episode end.
         releases = np.flatnonzero(episode["solenoid"])
         if len(releases):
             keep[releases[0] :] = True
@@ -179,7 +179,7 @@ def preprocess_dataset(
         "motion_epsilon": motion_epsilon,
         "solenoid_action_latched": True,
         "solenoid_state_latched": True,
-        "attachment_window_seconds": {"before": 0.2, "after": 0.4},
+        "attachment_window_seconds": {"before": 0.2, "after": 0.2},
         "preserve_release_to_episode_end": True,
         "fps": source.fps,
         "timing": "Idle frames outside protected windows removed; retained actions are consecutive at the source FPS.",
