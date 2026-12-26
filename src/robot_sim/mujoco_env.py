@@ -43,6 +43,7 @@ class MujocoEnv:
         self.model = mujoco.MjModel.from_xml_path(self.MODEL_PATH)
         joints = [self.model.joint(name) for name in self.JOINT_NAMES]
         self._joint_qpos_indices = [int(joint.qposadr[0]) for joint in joints]
+        self._joint_dof_indices = [int(joint.dofadr[0]) for joint in joints]
         self.joint_limits = [  # grab joint limits from the model if they exist
             tuple(self.model.jnt_range[joint.id]) if self.model.jnt_limited[joint.id] else (-np.inf, np.inf)
             for joint in joints
@@ -167,8 +168,15 @@ class MujocoEnv:
         else:
             self.robot_state_tracker.update_state(state=state)
 
-        for _ in range(0, 10):  # let sim catch up to large jumps when setting arm state
+        # Start recording/playback from rest, with measured joints near their targets.
+        for _ in range(2 * self.CONTROL_HZ):  # at most two simulated seconds
             self.step_env()
+            if np.allclose(self.joint_angles, self.data.ctrl, rtol=0, atol=1e-3) and np.allclose(
+                self.data.qvel[self._joint_dof_indices], 0, rtol=0, atol=1e-2
+            ):
+                break
+        else:
+            raise RuntimeError("Arm did not settle within two simulated seconds after setting its state")
 
     def randomise_cube_position(self):
         r = np.random.uniform(0.1, 0.25)

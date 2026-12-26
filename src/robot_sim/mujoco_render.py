@@ -68,9 +68,6 @@ if __name__ == "__main__":
         while True:
             step_start = time.perf_counter()
 
-            mujoco_env.step_env()
-            control_step = (control_step + 1) % steps_per_render
-
             if control_step == 0:  # render
                 heading, radius, height, pitch = kinematics.forward_kinematics(
                     *mujoco_env.joint_angles
@@ -96,10 +93,11 @@ if __name__ == "__main__":
 
                 cv2.imshow("Dual camera view", combined_frame)
 
-                if record and mujoco_env.start_recording:
+                if record:
+                    # always grab the previous commanded robot state (even if idle) so delta is accurate
                     commanded_robot_state = mujoco_env.commanded_robot_state
 
-                    if pending_data is not None:
+                    if mujoco_env.start_recording and pending_data is not None:
                         prev_frame, prev_commanded_state = pending_data
                         action_delta = commanded_robot_state - prev_commanded_state
                         prev_frame["action"] = np.array(astuple(action_delta)).astype(np.float32)
@@ -135,9 +133,13 @@ if __name__ == "__main__":
                     if record:
                         dataset.clear_episode_buffer()
                         pending_data = None
+                    continue  # capture the reset pose before stepping env so next episodes first delta is accurate
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
+
+            mujoco_env.step_env()
+            control_step = (control_step + 1) % steps_per_render
 
             loop_iteration += 1
             target_time = start_time + loop_iteration * mujoco_env.control_dt
