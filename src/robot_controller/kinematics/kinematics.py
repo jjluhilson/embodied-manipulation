@@ -113,6 +113,10 @@ def inverse_kinematics(
 
 
 def reachable(state: RobotState) -> bool:
+    # Heading is the base joint angle, limited to [-pi, pi].
+    if not -math.pi <= state.heading <= math.pi:
+        return False
+
     radius_star = state.radius + L42 * math.sin(state.ee_pitch) - L41 * math.cos(state.ee_pitch)
     height_star = state.height - L1 + L42 * math.cos(state.ee_pitch) + L41 * math.sin(state.ee_pitch)
 
