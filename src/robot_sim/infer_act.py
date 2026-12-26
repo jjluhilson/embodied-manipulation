@@ -2,12 +2,15 @@
 
 Run in the MuJoCo/LeRobot environment:
     python src/robot_sim/infer_act.py
-    python src/robot_sim/infer_act.py --episode-index 0 --n-action-steps 5
+    python src/robot_sim/infer_act.py --episode-index 0
     python src/robot_sim/infer_act.py --checkpoint jjluhilson/act_henry_initial
 
 Observations/actions run at the recorded 25 FPS; control/physics runs at 50 Hz.
 An action's first four values are deltas OVER ONE RECORDED FRAME, so they are
 divided across the two control ticks. Pump/solenoid are absolute binary states.
+ACT temporal ensembling uses a fresh predicted chunk every frame. Set
+ENSEMBLE_PUMP_SOLENOID below to ensemble the gripper commands too; otherwise
+they come directly from the newest chunk's first action.
 The two control substeps run consecutively; wall-clock pacing uses the COMPLETE
 40 ms frame budget, including rendering and inference. If computation exceeds
 that budget, the simulation slows down without skipping actions or accumulating
@@ -35,6 +38,8 @@ from mujoco_env import MujocoEnv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CHECKPOINT = SCRIPT_DIR / "outputs/train/act_112_episodes_settling/checkpoints/last/pretrained_model"
+TEMPORAL_ENSEMBLE_COEFF = 0.01
+ENSEMBLE_PUMP_SOLENOID = True  # False: newest prediction; True: temporal ensemble.
 CAMERAS = {
     "observation.workspace_image": "workspace",
     "observation.end_effector_image": "ee_camera",
@@ -69,6 +74,17 @@ def control_ticks_per_action(fps: float, control_dt: float) -> int:
     if ticks < 1 or not math.isclose(ticks * control_dt, 1.0 / fps, abs_tol=1e-9):
         raise ValueError("The recorded frame interval must be an integer multiple of the control interval")
     return ticks
+
+
+def select_action(policy: ACTPolicy, observation: dict) -> torch.Tensor:
+    """Ensemble motion and optionally use the newest prediction's gripper commands
+    Copies functionality from ACTPolicy base but allows choosing the most recent gripper command rather than ensembling"""
+    actions = policy.predict_action_chunk(observation)
+    action = policy.temporal_ensembler.update(actions)
+    if not ENSEMBLE_PUMP_SOLENOID:
+        action = action.clone()
+        action[:, 4:] = actions[:, 0, 4:]
+    return action
 
 
 def action_to_control_delta(action: np.ndarray, control_ticks: int) -> kinematics.RobotStateDelta:
@@ -131,7 +147,6 @@ def main():
     )
     parser.add_argument("--revision", default=None, help="Hugging Face model revision, if using a repo")
     parser.add_argument("--device", choices=("cuda", "cpu"), default=None)
-    parser.add_argument("--n-action-steps", type=int, default=None, help="Override the checkpoint's inference horizon")
     parser.add_argument(
         "--fps", type=float, default=MujocoEnv.RENDER_HZ, help="Must match the recording FPS (default: 25)"
     )
@@ -177,12 +192,8 @@ def main():
     config.device = device
     # The checkpoint supplies all backbone weights; no ImageNet download is needed.
     config.pretrained_backbone_weights = None
-    if args.n_action_steps is not None:
-        if not 1 <= args.n_action_steps <= config.chunk_size:
-            parser.error("--n-action-steps must be between 1 and the checkpoint's chunk size")
-        config.n_action_steps = args.n_action_steps
-    if config.temporal_ensemble_coeff is not None and config.n_action_steps != 1:
-        parser.error("Temporal ensembling requires --n-action-steps 1")
+    config.temporal_ensemble_coeff = TEMPORAL_ENSEMBLE_COEFF
+    config.n_action_steps = 1
     if set(config.input_features) != {*CAMERAS, "observation.state"}:
         parser.error("Checkpoint must use the recorder's two camera keys and observation.state")
     if tuple(config.input_features["observation.state"].shape) != (6,) or tuple(
@@ -222,7 +233,9 @@ def main():
     joint_addresses = [int(env.model.joint(name).qposadr[0]) for name in JOINT_NAMES]
     print(
         f"ACT: {args.fps:g} observations/actions per simulation second, {env.CONTROL_HZ} control ticks/s, "
-        f"{ticks_per_action} ticks/action; predict {config.chunk_size}, execute {config.n_action_steps} actions/chunk."
+        f"{ticks_per_action} ticks/action; predict {config.chunk_size} actions each frame, "
+        f"temporal ensemble coefficient {config.temporal_ensemble_coeff:g}; "
+        f"pump/solenoid: {'ensembled' if ENSEMBLE_PUMP_SOLENOID else 'newest prediction'}."
     )
 
     renderer = mujoco.Renderer(env.model, height=height, width=width)
@@ -238,7 +251,7 @@ def main():
                 if episode == 0:
                     # Warm up rendering/GPU kernels before starting the episode clock.
                     observation, _ = observe(env, renderer, joint_addresses)
-                    postprocessor(policy.select_action(preprocessor(observation)))
+                    postprocessor(select_action(policy, preprocessor(observation)))
                     policy.reset()
                     preprocessor.reset()
                     postprocessor.reset()
@@ -257,7 +270,7 @@ def main():
                     observation, images = observe(env, renderer, joint_addresses)
                     window_seconds["observation"] += time.perf_counter() - observation_start
                     inference_start = time.perf_counter()
-                    action = postprocessor(policy.select_action(preprocessor(observation)))
+                    action = postprocessor(select_action(policy, preprocessor(observation)))
                     action = action.squeeze(0).detach().cpu().numpy()
                     delta = action_to_control_delta(action, ticks_per_action)
                     window_seconds["action"] += time.perf_counter() - inference_start
