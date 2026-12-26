@@ -10,7 +10,6 @@ from robot_controller.msg import PadData
 
 class PadToJointStates:
     wallDistance = 1.0
-    wallDistance2 = wallDistance * wallDistance
     L1 = 0.0711
     L2 = 0.0179
     L3 = 0.113866
@@ -47,7 +46,7 @@ class PadToJointStates:
         theta3 = (
             math.pi / 2
             - math.atan(
-                (dZ - self.L3 * math.sin(thetaT)) / (math.sqrt(self.wallDistance2 + x * x) + self.L3 * math.cos(thetaT))
+                (dZ - self.L3 * math.sin(thetaT)) / (math.hypot(self.wallDistance, x) + self.L3 * math.cos(thetaT))
             )
             - theta2
         )  # -5 -> 175

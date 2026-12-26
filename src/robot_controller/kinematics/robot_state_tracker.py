@@ -30,7 +30,7 @@ class RobotStateTracker:
 
         elif not state and not state_delta and goal:
             heading = math.atan2(goal.y, goal.x)
-            radius = math.sqrt(goal.x**2, goal.y**2)
+            radius = math.hypot(goal.x, goal.y)
             height = goal.z
             new_state = RobotState(
                 heading=heading,

@@ -1,3 +1,4 @@
+import math
 import time
 from typing import Tuple
 
@@ -266,8 +267,8 @@ class MujocoEnv:
             return False
 
         qvel = self.data.qvel[self.cube.dof_adr : self.cube.dof_adr + 6]
-        linear_speed = np.linalg.norm(qvel[:3])
-        angular_speed = np.linalg.norm(qvel[3:])
+        linear_speed = math.hypot(*qvel[:3])
+        angular_speed = math.hypot(*qvel[3:])
 
         return bool(
             linear_speed < REST_LINEAR_VEL and angular_speed < REST_ANGULAR_VEL

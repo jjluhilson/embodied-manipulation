@@ -17,7 +17,7 @@ L2 = 0.14
 L3 = 0.124
 L41 = 0.02733
 L42 = 0.02525
-L4 = math.sqrt(L41**2 + L42**2)
+L4 = math.hypot(L41, L42)
 
 
 def label(img: np.ndarray, text: str, position: tuple[int, int] = (10, 28)) -> np.ndarray:
