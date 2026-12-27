@@ -52,13 +52,14 @@ if __name__ == "__main__":
     steps_per_render = round(mujoco_env.render_dt / mujoco_env.control_dt)
     control_step = 0
 
-    start_time = time.perf_counter()
-    loop_iteration = 0
-
     iteration_count = 0
     last_time = time.perf_counter()
 
     mujoco_env.reset_scene()
+
+    # timer used for catch-up behaviour
+    start_time = time.perf_counter()
+    loop_iteration = 0
 
     # tuple containing frame dict + previous commanded state to calculate action
     if record:
@@ -133,6 +134,9 @@ if __name__ == "__main__":
                     if record:
                         dataset.clear_episode_buffer()
                         pending_data = None
+                    # reset timer per episode
+                    start_time = time.perf_counter()
+                    loop_iteration = 0
                     continue  # capture the reset pose before stepping env so next episodes first delta is accurate
 
             if cv2.waitKey(1) & 0xFF == ord("q"):

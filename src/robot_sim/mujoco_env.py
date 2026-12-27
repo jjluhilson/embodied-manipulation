@@ -108,7 +108,7 @@ class MujocoEnv:
         self.data.ctrl = commanded_ctrl
         self.commanded_robot_state = commanded_state  # NB: state != joint angles
 
-        # starts recording AFTER first input
+        # starts recording AFTER first arm movement input
         if self.listen_to_ros and not self.start_recording and np.any(self.data.ctrl != self.latest_ctrl):
             print("Start recording")  # TODO: only send if in recording mode
             self.start_recording = True

@@ -64,10 +64,10 @@ if __name__ == "__main__":
                     control_step = 0
                     loop_iteration = 0
                     iteration_count = 0
-                    mujoco_env.set_cube_position(frame["cube_position"])
-                    mujoco_env.set_plate_position(frame["plate_position"])
 
                     state = to_numpy(frame["observation.state"])
+
+                    mujoco_env.release_cube()
                     mujoco_env.set_arm_state(
                         state=kinematics.RobotState(
                             heading=state[0],
@@ -78,6 +78,8 @@ if __name__ == "__main__":
                             solenoid=state[5],
                         )
                     )
+                    mujoco_env.set_cube_position(frame["cube_position"])
+                    mujoco_env.set_plate_position(frame["plate_position"])
 
                 recorded_workspace_frame_bgr = label(
                     recorded_to_bgr(frame["observation.workspace_image"]), "recorded ws view"
