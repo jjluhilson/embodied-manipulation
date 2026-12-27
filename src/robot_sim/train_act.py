@@ -6,8 +6,8 @@ Run in the LeRobot environment (e.g. /root/mujoco_venv/bin/python):
 
 Uses both recorded cameras and observation.state to predict chunks of the
 recorded six-component actions. Before training, removes idle frames from each
-episode, retaining motion and gripper transitions in a separate LeRobot dataset.
-Episode boundaries are preserved. --episodes optionally selects source episodes.
+episode, retaining commanded and measured motion and gripper transitions in a
+separate LeRobot dataset. Episode boundaries are preserved. --episodes optionally selects source episodes.
 Pauses are compressed; retained actions are consecutive at the original FPS.
 LeRobot infers feature shapes and normalization statistics from the dataset,
 samples future actions at the dataset FPS, and masks padding at episode ends.
@@ -55,7 +55,7 @@ def main() -> None:
         "--motion-epsilon",
         type=float,
         default=1e-4,
-        help="Discard idle frames when all four motion deltas are within this tolerance and gripper states do not change",
+        help="Command-delta tolerance for idle filtering; measured arm motion and gripper changes are retained",
     )
     args = parser.parse_args()
 

@@ -5,6 +5,9 @@ Solenoid actions stay ON from the first release to episode end; observed
 solenoid states stay ON from the following frame.
 Retained frames become consecutive frames at the original FPS. This removes
 human waiting time rather than preserving the duration of removed pauses.
+Frames are also retained when the measured tip moves more than 0.2 mm or
+heading/pitch changes more than 0.1 degrees over the following original frame,
+even if the commanded delta is zero, so arm settling is preserved.
 Idle frames are retained from 0.2 s before attachment through 0.2 s after.
 At 25 FPS, this is five frames before, the attachment frame, and five frames
 after. Frames from the first solenoid activation through the end of each
@@ -13,15 +16,18 @@ episode are also retained.
 
 import copy
 import json
+import math
 from pathlib import Path
 
 import numpy as np
 
 GENERATED_FEATURES = {"timestamp", "frame_index", "episode_index", "index", "task_index"}
+OBSERVED_POSITION_EPSILON = 0.0002  # metres per original frame (0.2 mm)
+OBSERVED_ANGLE_EPSILON = math.radians(0.1)  # radians per original frame (0.1 degrees)
 
 
 def is_active_frame(action, state, motion_epsilon: float) -> bool:
-    """Keep motion or an absolute gripper command that changes the current state."""
+    """Keep commanded motion or an absolute gripper command that changes the current state."""
     action = np.asarray(action)
     state = np.asarray(state)
     if action.shape != (6,) or state.shape != (6,) or not np.isfinite(action).all() or not np.isfinite(state).all():
@@ -57,7 +63,7 @@ def preprocess_dataset(
     if "cube_attached" not in source.meta.features:
         raise ValueError("Settling windows require the recorded cube_attached feature")
     episode_frames = {}
-    # Identify active frames (with action), attachment states, and releases
+    # Collect 'active' frames
     for index in range(source.num_frames):
         frame = source[index]
         episode_index = int(frame["episode_index"])
@@ -68,15 +74,18 @@ def preprocess_dataset(
                 "indices": [],
                 "source_frame_indices": [],
                 "active": [],
+                "states": [],
                 "attached": [],
                 "solenoid": [],
             },
         )
         episode["source_frames"] += 1
         action = to_numpy(frame["action"])
+        state = to_numpy(frame["observation.state"])
         episode["indices"].append(index)
         episode["source_frame_indices"].append(int(frame["frame_index"]))
-        episode["active"].append(is_active_frame(action, to_numpy(frame["observation.state"]), motion_epsilon))
+        episode["active"].append(is_active_frame(action, state, motion_epsilon))
+        episode["states"].append(state[:4].copy())
         episode["attached"].append(bool(to_numpy(frame["cube_attached"]).item()))
         episode["solenoid"].append(bool(action[5] >= 0.5))
 
@@ -84,6 +93,25 @@ def preprocess_dataset(
         # Select windows using original timestamps, before removing idle frames.
         times = np.asarray(episode["source_frame_indices"], dtype=np.float64) / source.fps
         keep = np.asarray(episode["active"], dtype=bool)
+
+        # A zero delta can still let the arm move towards its existing target.
+        states = np.asarray(episode["states"], dtype=np.float64)
+        heading, radius, height = states[:, :3].T
+        positions = np.column_stack((radius * np.cos(heading), radius * np.sin(heading), height))
+
+        # Preserve frames where the end effector moves more than the distance
+        # threshold between consecutive observations.
+        moving = np.array(
+            [math.hypot(*delta) > OBSERVED_POSITION_EPSILON for delta in np.diff(positions, axis=0)], dtype=bool
+        )
+
+        # Also preserve heading or pitch changes that cause little tip translation.
+        rotating = np.any(np.abs(np.diff(states[:, [0, 3]], axis=0)) > OBSERVED_ANGLE_EPSILON, axis=1)
+
+        # Keep each frame with movement observed before the next frame, retaining
+        # time for the arm to follow its target during playback.
+        keep[:-1] |= moving | rotating
+
         attached = np.asarray(episode["attached"], dtype=bool)
         # Each False -> True transition marks an attachment. Keep 0.2 s on either side.
         # Include both endpoints with a small floating-point tolerance.
@@ -177,12 +205,17 @@ def preprocess_dataset(
         "retained_frames": retained_frames,
         "removed_frames": source.num_frames - retained_frames,
         "motion_epsilon": motion_epsilon,
+        "observed_position_epsilon_m": OBSERVED_POSITION_EPSILON,
+        "observed_angle_epsilon_rad": OBSERVED_ANGLE_EPSILON,
         "solenoid_action_latched": True,
         "solenoid_state_latched": True,
         "attachment_window_seconds": {"before": 0.2, "after": 0.2},
         "preserve_release_to_episode_end": True,
         "fps": source.fps,
-        "timing": "Idle frames outside protected windows removed; retained actions are consecutive at the source FPS.",
+        "timing": (
+            "Stationary idle frames outside protected windows removed; "
+            "retained actions are consecutive at the source FPS."
+        ),
     }
     (destination_root / "preprocessing.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(
