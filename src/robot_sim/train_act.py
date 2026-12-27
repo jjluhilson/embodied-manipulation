@@ -111,7 +111,7 @@ def main() -> None:
     )
     config = TrainPipelineConfig(
         dataset=DatasetConfig(repo_id=training_repo_id, root=str(training_root)),
-        env=None,  # No rollout evaluation: MujocoEnv is not a LeRobot evaluation environment
+        env=None,  # TODO: No rollout evaluation: MujocoEnv is not a LeRobot evaluation environment
         policy=ACTConfig(
             device=device,
             push_to_hub=False,

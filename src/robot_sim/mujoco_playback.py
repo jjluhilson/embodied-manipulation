@@ -1,3 +1,4 @@
+import math
 import time
 
 import cv2
@@ -36,12 +37,15 @@ if __name__ == "__main__":
 
     ds = DatasetSampler()
 
+    frame_dt = 1.0 / ds.fps
+    ticks_per_action = round(frame_dt / mujoco_env.control_dt)
+    if ticks_per_action < 1 or not math.isclose(ticks_per_action * mujoco_env.control_dt, frame_dt, abs_tol=1e-9):
+        raise ValueError("The recorded frame interval must be an integer multiple of the control interval")
+
     renderer = mujoco.Renderer(mujoco_env.model, height=IMG_SIZE, width=IMG_SIZE)
 
     iteration_count = 0
     last_time = time.perf_counter()
-
-    steps_per_render = round(mujoco_env.render_dt / mujoco_env.control_dt)
 
     try:
         for ep_idx in range(ds.num_episodes):
@@ -103,19 +107,28 @@ if __name__ == "__main__":
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
 
-                mujoco_env.robot_state_tracker.update_state(
-                    state_delta=kinematics.RobotStateDelta(
-                        heading=action[0],
-                        radius=action[1],
-                        height=action[2],
-                        ee_pitch=action[3],
-                        pump=action[4],
-                        solenoid=action[5],
-                    )
+                # Match inference: spread each frame's motion over its control ticks.
+                delta = kinematics.RobotStateDelta(
+                    heading=float(action[0]) / ticks_per_action,
+                    radius=float(action[1]) / ticks_per_action,
+                    height=float(action[2]) / ticks_per_action,
+                    ee_pitch=float(action[3]) / ticks_per_action,
+                    pump=bool(action[4] >= 0.5),
+                    solenoid=bool(action[5] >= 0.5),
                 )
 
-                mujoco_env.step_env()
+                for _ in range(ticks_per_action):
+                    mujoco_env.robot_state_tracker.update_state(state_delta=delta)
+                    mujoco_env.step_env()
             else:
-                print(f"Episode {ep_idx}: {zero_action_frames}/{total_frames} frames have zero action")
+                # Hold the final command for up to 0.2 s so the released cube can settle.
+                for _ in range(round(0.2 / mujoco_env.control_dt)):
+                    if mujoco_env.cube_rested_on_plate:
+                        break
+                    mujoco_env.step_env()
+                print(
+                    f"Episode {ep_idx}: {zero_action_frames}/{total_frames} frames have zero action; "
+                    f"cube settled on plate: {mujoco_env.cube_rested_on_plate}"
+                )
     finally:
         cv2.destroyAllWindows()
